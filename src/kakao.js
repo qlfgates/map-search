@@ -1,0 +1,56 @@
+import {KAKAO_KEY} from './config.js';
+
+let sdk;
+// 카카오맵 스크립트를 한 번만 불러온다.
+export function loadKakao() {
+  return sdk ??= new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(KAKAO_KEY)}&autoload=false&libraries=services`;
+    s.onload = () => window.kakao.maps.load(ok);
+    s.onerror = () => no(Error('sdk'));
+    document.head.append(s);
+  });
+}
+
+export const latLng = p => new window.kakao.maps.LatLng(p.lat, p.lng);
+
+// 카카오 서비스 호출을 Promise로 바꾼다.
+const call = start => new Promise((ok, no) => {
+  const t = setTimeout(() => no(Error('timeout')), 9000), S = window.kakao.maps.services.Status;
+  start((data, status, pages) => {
+    clearTimeout(t);
+    if (status === S.ERROR) return no(Error('kakao'));
+    ok({data: status === S.OK ? data : [], more: status === S.OK && !!pages?.hasNextPage});
+  });
+});
+
+async function places(q, bounds, page = 1) {
+  const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds})}));
+  return {
+    more: more ? () => places(q, bounds, page + 1) : null,
+    list: data.map(d => ({name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+  };
+}
+
+async function addresses(q) {
+  const {data} = await call(cb => new window.kakao.maps.services.Geocoder().addressSearch(q, cb));
+  return {more: null, list: data.map(a => {
+    const road = a.road_address?.address_name, old = a.address?.address_name;
+    return {name: road || a.address_name, addr: road && old !== road ? old || '' : '', lat: +a.y, lng: +a.x, kr: true};
+  })};
+}
+
+// 결과: {list, more}. more는 다음 페이지를 가져오는 함수이거나 null이다.
+export async function searchPlaces(q, bounds) {
+  // '세종대로 110'처럼 주소로 보이면 주소부터, 아니면 장소부터 찾는다. 지도 범위 검색은 장소만 된다.
+  const steps = bounds ? [places] : /(로|길|동|리|가)\s*\d/.test(q) ? [addresses, places] : [places, addresses];
+  let error;
+  for (const step of steps) {
+    try {
+      const r = await step(q, step === places ? bounds : undefined);
+      if (r.list.length) return r;
+    } catch (e) { console.warn(e); error = e; }
+  }
+  if (error) throw error;
+  return {list: [], more: null};
+}
