@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>장소 지도 검색</title>
+<style>
+:root{color-scheme:light;--blue:#0b4ea2;--deep:#083a7a;--pale:#e8f0fa;--ink:#14202e;--sub:#56616e;--line:#d8dee5;--red:#d9342b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template:auto minmax(0,1fr)/minmax(320px,400px) minmax(0,1fr);color:var(--ink);background:#fff;font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:20px}
+h1{margin:0 0 14px;font-size:26px;line-height:1.15;font-weight:800}
+form{display:flex;background:#fff;border-radius:8px;overflow:hidden}
+form:focus-within{outline:3px solid #ffb400}
+#q{flex:1;border:0;padding:0 14px;height:50px;background:none;color:var(--ink);outline:0}
+#go{border:0;background:var(--deep);color:#fff;font-weight:700;padding:0 20px;margin:4px;border-radius:6px}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#chips button{min-height:36px;border:1px solid #ffffff80;border-radius:18px;background:none;color:#fff;padding:0 13px;font-size:14px}
+#chips button:hover{background:#ffffff26}
+aside{display:flex;flex-direction:column;border-right:1px solid var(--line)}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;height:48px;border:0;border-bottom:3px solid transparent;background:none;color:var(--sub)}
+nav button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-weight:700}
+#msg{margin:0;padding:16px 20px;color:var(--sub);font-size:15px}
+#msg.err{color:var(--red)}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+#list li{border-bottom:1px solid var(--line);position:relative}
+#list li.on{background:var(--pale)}
+.item{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;width:100%;border:0;background:none;text-align:left;padding:16px 74px 14px 20px}
+.no{width:30px;height:30px;border-radius:7px;background:var(--blue);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+.on .no{background:var(--red)}
+.item b{display:block;font-size:17px;line-height:1.35}
+.item small{display:block;font-size:14px;color:var(--sub)}
+.save{position:absolute;right:12px;top:10px;min-height:44px;padding:0 8px;border:0;background:none;color:var(--blue);font-size:14px;font-weight:700}
+.links{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px 62px}
+.links a,.links button{min-height:40px;display:inline-flex;align-items:center;border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);padding:0 11px;font-size:14px;text-decoration:none}
+.links a:hover,.links button:hover{background:var(--blue);color:#fff}
+main{grid-area:1/2/3/3;position:relative;isolation:isolate}
+#map{position:absolute;inset:0;background:#dfe6ea;font:inherit}
+.tool{position:absolute;z-index:1000;min-height:44px;border:0;border-radius:22px;padding:0 18px;background:#fff;color:var(--blue);font-weight:700;box-shadow:0 2px 8px #0004}
+#area{top:16px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#me{right:16px;bottom:34px}
+.pin{width:32px;height:32px;border-radius:8px 8px 8px 0;background:var(--blue);border:2px solid #fff;color:#fff;font:700 14px/28px sans-serif;text-align:center;cursor:pointer;box-shadow:0 2px 6px #0006}
+.pin.on{background:var(--red)}
+.here{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px #1a73e840}
+.pop{padding:10px 14px;max-width:260px;font:15px/1.45 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media(max-width:760px){
+ body{grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr)}
+ header{padding:12px 16px}h1{font-size:20px;margin-bottom:8px}
+ #chips{flex-wrap:nowrap;overflow-x:auto;margin-top:10px}#chips button{flex:none}
+ main{grid-area:2/1}aside{border:0}
+ #me{right:12px;bottom:28px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>장소 지도 검색</h1>
+<form id="form" role="search">
+<input id="q" type="search" placeholder="장소 이름 또는 주소" aria-label="장소 이름 또는 주소" autocomplete="off" maxlength="200">
+<button id="go">검색</button>
+</form>
+<div id="chips" aria-label="검색 예시"></div>
+</header>
+<aside>
+<nav><button id="tabR" aria-pressed="true">검색 결과</button><button id="tabS" aria-pressed="false">저장한 장소</button></nav>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+</aside>
+<main>
+<div id="map" aria-label="지도"></div>
+<button id="area" class="tool" hidden>이 지역에서 다시 검색</button>
+<button id="me" class="tool">내 위치</button>
+</main>
+<script>
+// ---- 설정: 발급받은 값을 넣는다 ----
+const NAVER_MAP_KEY = '';   // 네이버 클라우드 Maps의 Client ID (공개용. Client Secret은 절대 넣지 않는다)
+const SEARCH_API = '';      // 중계 서버 주소. 예: https://map-search.계정.workers.dev
+const START = {lat: 37.5665, lng: 126.978, zoom: 12};
+const EXAMPLES = ['경복궁', '남산서울타워', '해운대 해수욕장', '성산일출봉', '정자동 카페'];
+const KEY = 'map-search-saved';
+
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const say = (text, bad) => { status = text; failed = !!bad; render(); };
+let map, info, results = [], saved = load(), tab = 'r', active = null, here = null, hereMark, query = '', status = '', failed = false, run = 0, markers = [], quietUntil = 0;
+
+function load() {
+  try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a.filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)) : []; }
+  catch { return []; }
+}
+const idOf = p => p.lat.toFixed(5) + ',' + p.lng.toFixed(5) + p.name;
+const isSaved = p => saved.some(s => idOf(s) === idOf(p));
+const at = p => new naver.maps.LatLng(p.lat, p.lng);
+
+// ---- 검색 ----
+const plain = t => new DOMParser().parseFromString(t || '', 'text/html').body.textContent;   // <b> 태그와 &amp; 등을 제거
+const degree = v => Math.abs(+v) > 1000 ? +v / 1e7 : +v;   // 좌표가 도 단위 또는 10,000,000배 정수로 올 수 있다.
+async function places(q) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try {
+    const r = await fetch(SEARCH_API + '?' + new URLSearchParams({q}), {signal: c.signal});
+    if (!r.ok) throw Error('search ' + r.status);
+    return (await r.json()).items.map(d => ({name: plain(d.title), kind: plain(d.category), addr: d.roadAddress || d.address || '', web: /^https?:\/\//.test(d.link) ? d.link : '', lat: degree(d.mapy), lng: degree(d.mapx), kr: true}))
+      .filter(p => p.lat && p.lng);
+  } finally { clearTimeout(t); }
+}
+const service = (method, options) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(Error('timeout')), 9000);
+  naver.maps.Service[method](options, (s, r) => { clearTimeout(t); s === naver.maps.Service.Status.OK ? ok(r.v2) : no(Error(method)); });
+});
+const addresses = async q => ((await service('geocode', {query: q})).addresses || []).map(a => {
+  const addr = a.roadAddress || a.jibunAddress;
+  return {name: addr, addr: a.roadAddress ? a.jibunAddress : '', lat: +a.y, lng: +a.x, kr: true};
+});
+async function areaName() {
+  const r = (await service('reverseGeocode', {coords: map.getCenter()})).results?.[0]?.region;
+  return [r?.area1?.name, r?.area2?.name].filter(Boolean).join(' ');
+}
+async function search(q, inView) {
+  q = q.trim();
+  if (!map) return;
+  if (!q) { $('q').focus(); return; }
+  const mine = ++run;
+  query = q; $('q').value = q; $('area').hidden = true;
+  tab = 'r'; results = []; active = null; say(`‘${q}’ 검색 중…`);
+  let found = [], area = '', errors = 0;
+  // 네이버 지역 검색에는 범위 지정이 없어, 지도 중심의 시·구 이름을 검색어 앞에 붙인다.
+  if (inView) area = await areaName().catch(() => '');
+  const full = area ? area + ' ' + q : q;
+  // '세종대로 110'처럼 주소로 보이면 주소부터, 아니면 장소부터 찾는다.
+  const steps = !inView && /(로|길|동|리|가)\s*\d/.test(q) ? [addresses, places] : [places, addresses];
+  for (const step of steps) {
+    if (mine !== run) return;
+    try { found = await step(full); } catch (e) { console.warn(e); errors++; }
+    if (found.length) break;
+  }
+  if (mine !== run) return;
+  if (!found.length && errors) return say('네이버 검색에 연결하지 못했습니다. 잠시 뒤 다시 검색해 주세요.', true);
+  results = found;
+  say(found.length ? `‘${full}’ 검색 결과 ${found.length}곳` : `‘${full}’에 맞는 장소가 없습니다. 이름을 줄이거나 도로명 주소로 검색해 보세요.`);
+  if (location.protocol !== 'file:') history.replaceState(null, '', '#' + encodeURIComponent(full));
+  if (inView && found.length) fit(found); else if (found.length) select(found[0]);
+}
+
+// ---- 화면 ----
+const quiet = () => quietUntil = Date.now() + 800;   // 코드가 지도를 움직일 때는 재검색 버튼을 띄우지 않는다.
+function fit(ps) {
+  quiet();
+  if (ps.length === 1) return void (map.setCenter(at(ps[0])), map.setZoom(16));
+  const b = new naver.maps.LatLngBounds(at(ps[0]), at(ps[0]));
+  ps.forEach(p => b.extend(at(p)));
+  map.fitBounds(b, {top: 60, right: 50, bottom: 50, left: 50, maxZoom: 16});
+}
+function distance(p) {
+  const r = Math.PI / 180, h = Math.sin((p.lat - here.lat) * r / 2) ** 2 + Math.cos(p.lat * r) * Math.cos(here.lat * r) * Math.sin((p.lng - here.lng) * r / 2) ** 2;
+  const m = 12742000 * Math.asin(Math.sqrt(h));
+  return '내 위치에서 ' + (m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 1e4 ? 1 : 0) + 'km');
+}
+const link = (href, text) => el('a', {href, target: '_blank', rel: 'noopener', textContent: text});
+function links(p) {
+  const n = encodeURIComponent(p.name.replace(/[,/]/g, ' ')), pos = p.lat + ',' + p.lng, box = el('div', {className: 'links'});
+  if (p.kr) box.append(link(`https://map.naver.com/p/search/${n}`, '네이버 지도'), link(`https://map.kakao.com/link/to/${n},${pos}`, '카카오맵 길찾기'));
+  box.append(link(`https://www.google.com/maps/search/?api=1&query=${pos}`, '구글 지도'));
+  if (p.web) box.append(link(p.web, '홈페이지'));
+  const copy = el('button', {type: 'button', textContent: '주소 복사'});
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(p.addr || p.name); copy.textContent = '복사됨'; } catch { copy.textContent = '복사 실패'; }
+  };
+  box.append(copy);
+  return box;
+}
+function render() {
+  const ps = tab === 'r' ? results : saved;
+  $('tabR').setAttribute('aria-pressed', tab === 'r'); $('tabS').setAttribute('aria-pressed', tab === 's');
+  $('tabS').textContent = '저장한 장소' + (saved.length ? ' ' + saved.length : '');
+  $('msg').textContent = tab === 'r' ? status : saved.length ? '이 브라우저에 저장된 장소입니다.' : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.';
+  $('msg').className = tab === 'r' && failed ? 'err' : '';
+  info?.close(); markers.forEach(m => m.setMap(null)); markers = [];
+  $('list').replaceChildren(...ps.map((p, i) => {
+    const on = p === active;
+    const text = el('span', {}, el('b', {textContent: p.name}));
+    for (const t of [p.kind, p.addr, here && distance(p)]) if (t) text.append(el('small', {textContent: t}));
+    const item = el('button', {className: 'item', type: 'button', onclick: () => select(p)}, el('span', {className: 'no', textContent: i + 1}), text);
+    const s = isSaved(p), save = el('button', {className: 'save', type: 'button', textContent: s ? (tab === 's' ? '삭제' : '저장됨') : '저장', onclick: () => toggle(p)});
+    save.setAttribute('aria-label', `${p.name} ${s ? '저장 취소' : '저장'}`);
+    const li = el('li', {className: on ? 'on' : ''}, item, save);
+    if (on) li.append(links(p));
+    if (map) {
+      const m = new naver.maps.Marker({map, position: at(p), title: p.name, zIndex: on ? 1000 : 100 - i, icon: {content: `<div class="pin${on ? ' on' : ''}">${i + 1}</div>`, anchor: new naver.maps.Point(0, 32)}});
+      naver.maps.Event.addListener(m, 'click', () => select(p));
+      markers.push(m);
+    }
+    return li;
+  }));
+}
+function select(p) {
+  if (!map) return;
+  active = p; render(); quiet();
+  map.setCenter(at(p)); map.setZoom(16);
+  const i = (tab === 'r' ? results : saved).indexOf(p);
+  info.setContent(el('div', {className: 'pop'}, el('b', {textContent: p.name}), el('br'), p.addr));
+  if (markers[i]) info.open(map, markers[i]);
+  $('list').children[i]?.scrollIntoView({block: 'nearest'});
+}
+function toggle(p) {
+  saved = isSaved(p) ? saved.filter(s => idOf(s) !== idOf(p)) : [...saved, p];
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+  render();
+}
+function show(t) { tab = t; active = null; render(); const ps = t === 'r' ? results : saved; if (map && ps.length) fit(ps); }
+
+$('chips').append(...EXAMPLES.map(x => el('button', {type: 'button', textContent: x, onclick: () => search(x)})));
+$('form').onsubmit = e => { e.preventDefault(); search($('q').value); };
+$('tabR').onclick = () => show('r');
+$('tabS').onclick = () => show('s');
+$('area').onclick = () => search($('q').value || query, true);
+$('me').onclick = () => {
+  if (!map) return;
+  const b = $('me'), fail = t => { b.textContent = t; b.disabled = false; setTimeout(() => b.textContent = '내 위치', 3500); };
+  if (!navigator.geolocation) return fail('위치를 지원하지 않는 브라우저');
+  b.textContent = '위치 찾는 중…'; b.disabled = true;
+  navigator.geolocation.getCurrentPosition(g => {
+    here = {lat: g.coords.latitude, lng: g.coords.longitude}; b.textContent = '내 위치'; b.disabled = false;
+    hereMark?.setMap(null);
+    hereMark = new naver.maps.Marker({map, position: at(here), title: '내 위치', icon: {content: '<div class="here"></div>', anchor: new naver.maps.Point(10, 10)}});
+    render(); map.setCenter(at(here)); map.setZoom(15);
+  }, e => fail(e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 찾지 못했습니다'), {timeout: 10000, enableHighAccuracy: true});
+};
+
+// ---- 네이버 지도 불러오기 ----
+window.navermap_authFailure = () => { map = null; markers = []; info = null; say('네이버 지도 인증에 실패했습니다. Client ID와 등록한 웹 서비스 URL을 확인해 주세요.', true); };
+window.startMap = () => {
+  map = new naver.maps.Map('map', {center: at(START), zoom: START.zoom, scaleControl: true, zoomControl: true, zoomControlOptions: {position: naver.maps.Position.TOP_RIGHT, style: naver.maps.ZoomControlStyle.SMALL}});
+  info = new naver.maps.InfoWindow({content: '', borderWidth: 0, disableAutoPan: true, pixelOffset: new naver.maps.Point(16, -2)});
+  const moved = () => { if (query && tab === 'r' && Date.now() > quietUntil) $('area').hidden = false; };
+  naver.maps.Event.addListener(map, 'dragend', moved);
+  naver.maps.Event.addListener(map, 'zoom_changed', moved);
+  new ResizeObserver(() => map?.autoResize()).observe($('map'));
+  say('장소 이름이나 주소를 입력하면 지도에 표시됩니다.');
+  let first = ''; try { first = decodeURIComponent(location.hash.slice(1)); } catch {}
+  if (first) search(first);
+};
+if (!NAVER_MAP_KEY || !SEARCH_API) say('네이버 버전을 준비하고 있습니다. API 키를 설정하면 열립니다.');
+else {
+  say('네이버 지도를 불러오는 중…');
+  document.head.append(el('script', {src: `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(NAVER_MAP_KEY)}&submodules=geocoder&callback=startMap`, onerror: () => say('네이버 지도를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true)}));
+}
+</script>
+</body>
+</html>
