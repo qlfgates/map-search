@@ -16,10 +16,10 @@
 - 예비 검색: [Photon](https://photon.komoot.io/)
 - 지도 라이브러리: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause)
 
-## 네이버 버전 (준비 중)
+## 카카오맵 버전 (준비 중)
 
-`naver/index.html`은 네이버 지도와 네이버 지역 검색을 쓰는 버전입니다. 설정이 끝나면 `index.html`을 대체합니다.
+`kakao/index.html`은 카카오맵과 카카오 장소 검색을 쓰는 버전입니다. 키를 설정하고 확인한 뒤 `index.html`을 대체합니다.
 
-1. **지도 키**: 네이버 클라우드 플랫폼 Maps에서 Application을 등록하고(Dynamic Map, Geocoding, Reverse Geocoding 선택, 웹 서비스 URL `https://qlfgates.github.io`) Client ID를 `naver/index.html`의 `NAVER_MAP_KEY`에 넣습니다.
-2. **검색 키**: 같은 콘솔의 NAVER API HUB에서 검색 API Application을 등록합니다. Client Secret은 저장소에 올리지 않습니다.
-3. **중계 서버**: Cloudflare Workers에 `worker/worker.js`를 배포하고, Secret으로 `NAVER_ID`와 `NAVER_SECRET`(검색 키)을 저장한 뒤 Worker 주소를 `SEARCH_API`에 넣습니다.
+1. [카카오 디벨로퍼스](https://developers.kakao.com)에서 앱을 만들고 카카오맵 사용 설정을 켭니다.
+2. **플랫폼 키 → JavaScript 키**의 JavaScript SDK 도메인에 `https://qlfgates.github.io`를 등록합니다.
+3. JavaScript 키를 `kakao/index.html`의 `KAKAO_KEY`에 넣습니다. REST API 키와 어드민 키는 저장소에 올리지 않습니다.
