@@ -95,9 +95,10 @@ main{grid-area:1/2/3/3;position:relative;isolation:isolate}
 .item.wide{padding-right:20px}
 #by{margin:0;padding:0 20px 8px;color:#5e5e5e;font:400 14px Roboto,sans-serif;border-bottom:1px solid var(--line)}
 #terms{margin:0;padding:8px 20px;border-top:1px solid var(--line);color:var(--sub);font-size:12px}#terms a{color:var(--blue)}
-#out{display:flex;gap:8px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
-#out button{min-height:36px;padding:0 14px;border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);font-size:14px;font-weight:700}
-@media(max-width:760px){#out{padding:0 16px 10px}}
+#out{position:absolute;z-index:1001;left:16px;top:16px;margin:0;border:0;box-shadow:0 2px 8px #0004}
+#out{overflow:visible}#out summary{gap:10px;white-space:nowrap}#out button{white-space:nowrap}
+#out ul{position:absolute;top:calc(100% + 6px);left:0;border-radius:8px;background:#fff;box-shadow:0 2px 8px #0004;overflow:hidden}#out li:first-child{border:0}
+@media(max-width:760px){#out{left:12px;top:12px}#out~#area{top:12px;left:100px;transform:none;padding:0 14px;font-size:15px}}
 #out button:disabled{opacity:.6}
 #print{display:none}
 @media print{

@@ -9,6 +9,7 @@ import {currentPosition} from './position.js';
 import {loadSaved, storeSaved} from './saved.js';
 import {MAX_TERMS, readHash, splitTerms, writeHash} from './terms.js';
 import {tabletOf} from './tablets.js';
+import OutputMenu from './OutputMenu.jsx';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import PrintList from './PrintList.jsx';
@@ -337,10 +338,6 @@ export default function App({cloud, account, onSwitch}) {
           <button id="tabP" type="button" aria-pressed={inPast} onClick={() => show('past')}>최근 검색</button>
         </nav>
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
-        {inResults && found.list.length > 0 && <div id="out">
-          <button type="button" id="toPrint" disabled={loadingMore} onClick={print}>인쇄</button>
-          <button type="button" id="toExcel" title="카카오맵 링크 목록을 엑셀 파일로 받습니다" disabled={loadingMore} onClick={excel}>엑셀(링크)</button>
-        </div>}
         <ul id="list">
           {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(store.removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
             ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} tablet={t} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
@@ -353,6 +350,7 @@ export default function App({cloud, account, onSwitch}) {
       </aside>
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
+        {inResults && found.list.length > 0 && <OutputMenu busy={loadingMore} onPrint={print} onExcel={excel} />}
         {moved && query && !inSaved && <button id="area" className="tool" type="button" onClick={() => search(input || query, {inView: true})}>이 지역에서 다시 검색</button>}
         <MapSwitch now="kakao" onSwitch={() => { writeHash(input.trim(), area); onSwitch(); }} />
         <button id="me" className="tool" type="button" disabled={me.busy} onClick={locate}>{me.text}</button>
