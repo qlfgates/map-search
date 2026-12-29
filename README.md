@@ -23,7 +23,7 @@
 | `src/HistoryList.jsx` | '최근 검색' 목록 |
 | `src/saved.js` | 저장한 장소 목록 |
 | `src/SavedMissing.jsx` | 다시 찾지 못한 저장 장소 |
-| `src/tablets.js` | 'T존재' 표시와 키오스크·테이블오더 기록 |
+| `src/tablets.js` | 'T존재' 표시 |
 | `src/torder.js` | 티오더가 공개한 설치 매장의 대조용 값(`node scripts/update-torder.mjs`로 갱신) |
 | `src/distance.js` | 거리 계산과 거리순 정렬 |
 | `src/styles.css` | 디자인 |
@@ -44,4 +44,4 @@
 
 `KAKAO_KEY`는 카카오 디벨로퍼스의 JavaScript 키입니다. 웹페이지에 공개되는 키이며, **앱 → 플랫폼 키 → JavaScript 키**의 JavaScript SDK 도메인에 등록한 주소에서만 작동합니다. REST API 키와 어드민 키는 저장소에 올리지 않습니다.
 
-키오스크·테이블오더 기록은 장소 ID와 사용자가 고른 값만 브라우저에 남깁니다. `T존재`는 이 기록과 티오더 공개 자료로만 정하며, 기록이 우선합니다. 네이버·카카오의 사진과 후기는 자동으로 수집하지 않습니다.
+`T존재`는 티오더 공개 자료로만 정합니다. 네이버·카카오의 사진과 후기는 자동으로 수집하지 않습니다.
