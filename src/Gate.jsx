@@ -4,7 +4,7 @@ import {doc, getDocFromServer} from 'firebase/firestore';
 import {auth, db} from './firebase.js';
 import {hasId, nameOf} from './account.js';
 import {openCloud} from './cloud.js';
-import App from './App.jsx';
+import Maps from './Maps.jsx';
 import Login from './Login.jsx';
 
 const logout = () => signOut(auth);
@@ -47,7 +47,7 @@ export default function Gate() {
   const retry = () => { setSent(''); setAgain(again + 1); };
   const resend = () => sendEmailVerification(step.user, {url: location.origin + location.pathname + location.search}).then(() => setSent('확인 메일을 다시 보냈습니다.'), () => setSent('메일을 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.'));
 
-  if (step.name === 'ok') return <App key={step.user.uid} cloud={step.store} account={{name: nameOf(step.user), logout}} />;
+  if (step.name === 'ok') return <Maps key={step.user.uid} cloud={step.store} account={{name: nameOf(step.user), logout}} />;
   if (step.name === 'login') return <Login />;
   if (step.name === 'wait') return <div className="gate"><p role="status">확인하는 중…</p></div>;
   const [title, text] = {

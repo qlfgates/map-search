@@ -6,27 +6,22 @@ import HistoryList from './HistoryList.jsx';
 import {addHistory, addSeen, clearHistory, historyKey, loadHistory, removeHistory} from './history.js';
 import {currentPosition} from './position.js';
 import {loadSaved, storeSaved} from './saved.js';
+import {MAX_TERMS, readHash, splitTerms, writeHash} from './terms.js';
 import {tabletOf} from './tablets.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import SavedMissing from './SavedMissing.jsx';
 import RegionPicker from './RegionPicker.jsx';
+import MapSwitch from './MapSwitch.jsx';
 import {isAmbiguous, nextRegion, parseRegion, pickable, regionName} from './regions.js';
 
 const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more || r.capped ? ' 이상' : ''}`;
-// '교촌치킨, 자담치킨'처럼 쉼표로 나눈 검색어들. 한꺼번에 너무 많이 호출하지 않도록 5개까지만 찾는다.
-const MAX_TERMS = 5;
-const splitTerms = text => [...new Set(text.split(/[,，、]/).map(t => t.trim()).filter(Boolean))];
-
-// 주소창의 #검색어&r=지역
-const readHash = () => { try { return location.hash.slice(1).split('&r=').map(decodeURIComponent); } catch { return []; } };
-const writeHash = (q, area) => history.replaceState(null, '', '#' + encodeURIComponent(q) + (area ? '&r=' + encodeURIComponent(area) : ''));
 const storeCount = (name, brand, r) => `${name} ‘${brand}’ 매장 ${r.list.length}곳${r.full ? ' (매장이 더 있을 수 있습니다. 지역을 더 좁히거나 지도를 확대해 ‘이 지역에서 다시 검색’을 눌러 보세요.)' : ''}`;
 
 const local = {loadHistory, addHistory, addSeen, removeHistory, clearHistory, storeSaved};
 
 // cloud: 로그인한 계정의 저장소. 없으면 이 브라우저에 저장한다.
-export default function App({cloud, account}) {
+export default function App({cloud, account, onSwitch}) {
   const store = cloud || local;
   const [map, setMap] = useState(null);
   const [input, setInput] = useState('');
@@ -70,7 +65,7 @@ export default function App({cloud, account}) {
       setMap(m);
       setStatus({text: '장소 이름이나 주소를 입력하면 지도에 표시됩니다.'});
       const [q, where] = readHash();
-      if (q) search(q, {where, m, ask: false});
+      if (q) search(q, {where, m, ask: false}); else if (where) setArea(pickable(where));
     }).catch(() => off || setStatus({text: '카카오맵을 불러오지 못했습니다. JavaScript 키, 등록한 도메인, 카카오맵 사용 설정을 확인해 주세요.', bad: true}));
     return () => { off = true; resize?.disconnect(); };
   }, []);
@@ -333,6 +328,7 @@ export default function App({cloud, account}) {
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
         {moved && query && !inSaved && <button id="area" className="tool" type="button" onClick={() => search(input || query, {inView: true})}>이 지역에서 다시 검색</button>}
+        <MapSwitch now="kakao" onSwitch={() => { writeHash(input.trim(), area); onSwitch(); }} />
         <button id="me" className="tool" type="button" disabled={me.busy} onClick={locate}>{me.text}</button>
       </main>
       {map && rows.map(({p}, i) => p && (

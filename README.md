@@ -26,6 +26,9 @@
 | `src/Root.jsx`, `src/Gate.jsx`, `src/Login.jsx`, `src/account.js` | 로그인 페이지와 허용된 계정 확인 |
 | `src/firebase.js`, `src/cloud.js` | Firebase 연결, 계정에 저장한 장소와 기록 |
 | `firestore.rules` | 계정 데이터 접근 규칙(Firebase 콘솔에 붙여 넣는다) |
+| `src/Maps.jsx`, `src/MapSwitch.jsx` | 카카오맵·구글맵 전환 |
+| `src/GoogleApp.jsx`, `src/GoogleOverlay.jsx`, `src/google.js` | 구글맵 화면과 검색 |
+| `src/terms.js` | 쉼표 검색어 나누기, 주소창의 검색어 |
 | `src/tablets.js` | 'T존재' 표시 |
 | `src/torder.js` | 티오더가 공개한 설치 매장의 대조용 값(`node scripts/update-torder.mjs`로 갱신) |
 | `src/distance.js` | 거리 계산과 거리순 정렬 |
@@ -43,6 +46,13 @@
 
 - 사용자 허용: Firestore의 `allowed` 컬렉션에 아이디 또는 구글 계정 이메일(소문자)을 문서 ID로 추가합니다. 아이디는 누구나 먼저 가입할 수 있으므로, 본인이 가입한 것을 확인한 뒤에 추가합니다. 지우면 허용이 취소됩니다.
 - 사이트 코드는 공개되어 있어 로그인 화면은 검색 화면을 가리는 역할만 합니다. 계정 데이터는 규칙이 지킵니다.
+
+## 구글맵
+
+`src/config.js`의 `GOOGLE_KEY`에 키를 넣어야 작동합니다. 키는 공개되므로 웹사이트(`https://qlfgates.github.io/*`)와 API(Maps JavaScript API, Places API (New))를 제한한 것만 넣습니다.
+
+- 구글 장소 정보는 약관상 카카오맵과 함께 보여 주거나 저장할 수 없어 화면을 나눴습니다.
+- `src/google.js`의 `FIELDS`에 전화번호, 평점, 영업시간을 넣으면 요금 등급이 올라가고 무료 사용량이 줄어듭니다.
 
 ## 카카오 정책
 
