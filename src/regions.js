@@ -1,3 +1,5 @@
+import {DONGS} from './dongs.js';
+
 // 카카오 주소에 쓰이는 이름과 같아야 한다(2026년 12월 확인). gu가 비어 있으면 시·군·구가 없는 지역이다.
 export const REGIONS = [
   {name: '서울', label: '서울', gu: ['강남구', '강동구', '강북구', '강서구', '관악구', '광진구', '구로구', '금천구', '노원구', '도봉구', '동대문구', '동작구', '마포구', '서대문구', '서초구', '성동구', '성북구', '송파구', '양천구', '영등포구', '용산구', '은평구', '종로구', '중구', '중랑구']},
@@ -20,7 +22,10 @@ export const REGIONS = [
 
 // '전국 매장'에서 차례로 넘겨 볼 수 있는 모든 지역. 예: {sido: '서울', gu: '강남구'}
 export const ALL_REGIONS = REGIONS.flatMap(r => r.gu.length ? r.gu.map(gu => ({sido: r.name, gu})) : [{sido: r.name, gu: ''}]);
-export const regionName = r => [r.sido, r.gu].filter(Boolean).join(' ');
+export const regionName = r => [r.sido, r.gu, r.dong].filter(Boolean).join(' ');
+
+// 그 시·군·구에 있는 법정동·읍·면 이름들
+export const dongsOf = ({sido, gu}) => DONGS[regionName({sido, gu})]?.split(' ') || [];
 
 // 줄여 쓰거나 예전 이름으로 적은 시·도를 카카오 주소의 첫머리에 맞춘다.
 const ALIAS = {
@@ -46,6 +51,19 @@ export function findRegion(text) {
   return hits.length === 1 ? hits[0] : null;
 }
 
+// 지역 이름을 {sido, gu, dong}으로 나눈다. '서울 강남구 역삼동'처럼 동까지 온전한 이름이거나 시·군·구 하나로 정해져야 한다.
+export function parseRegion(text) {
+  const t = text.trim(), i = t.lastIndexOf(' '), dong = t.slice(i + 1);
+  const r = ALL_REGIONS.find(r => regionName(r) === t.slice(0, i));
+  return r && dongsOf(r).includes(dong) ? {...r, dong} : findRegion(t);
+}
+
+// 차례로 넘겨 볼 다음 지역. 동을 보고 있으면 다음 동, 마지막 동이면 다음 시·군·구다.
+export function nextRegion({sido, gu, dong}) {
+  const dongs = dongsOf({sido, gu}), next = dong && dongs[dongs.indexOf(dong) + 1];
+  return next ? {sido, gu, dong: next} : ALL_REGIONS[ALL_REGIONS.findIndex(r => r.sido === sido && r.gu === gu) + 1];
+}
+
 // '중구'처럼 여러 시·도에 있는 이름인지 본다.
 export const isAmbiguous = text => new Set(ALL_REGIONS.filter(r => inRegion(text, regionName(r))).map(r => r.sido)).size > 1;
 
@@ -54,6 +72,6 @@ export const findSido = text => REGIONS.find(r => regionName({sido: r.name, gu: 
 
 // 선택 상자로 나타낼 수 있는 지역 이름이면 그 이름을, 아니면 빈 글을 돌려준다.
 export function pickable(text) {
-  const r = findRegion(text);
+  const r = parseRegion(text);
   return r ? regionName(r) : findSido(text);
 }

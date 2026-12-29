@@ -1,5 +1,5 @@
 import {KAKAO_KEY} from './config.js';
-import {inRegion} from './regions.js';
+import {inRegion, parseRegion, regionName} from './regions.js';
 
 let sdk;
 // 카카오맵 스크립트를 한 번만 불러온다.
@@ -96,7 +96,8 @@ export function franchiseOf(q, list) {
 // 한 지역의 프랜차이즈 매장을 찾는다. first는 이미 받아 둔 첫 쪽이다.
 // 카카오는 검색 하나에 45곳까지만 주므로, 매장이 더 있을 수 있으면 full이 true다.
 export async function searchFranchise(brand, region, first) {
-  const b = norm(brand), here = p => inRegion(region, p.jibun), list = [];
+  const known = parseRegion(region), name = known && regionName(known) + ' ';
+  const b = norm(brand), here = p => name ? (p.jibun + ' ').startsWith(name) : inRegion(region, p.jibun), list = [];
   let r = first || await places(region + ' ' + brand);
   for (;;) {
     list.push(...r.list.filter(p => here(p) && p.kind?.startsWith('음식점') && (norm(p.name).includes(b) || norm(lastKind(p)).includes(b))));

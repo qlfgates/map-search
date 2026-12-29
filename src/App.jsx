@@ -7,7 +7,7 @@ import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import SavedMissing from './SavedMissing.jsx';
 import RegionPicker from './RegionPicker.jsx';
-import {ALL_REGIONS, findRegion, isAmbiguous, pickable, regionName} from './regions.js';
+import {isAmbiguous, nextRegion, parseRegion, pickable, regionName} from './regions.js';
 
 const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more ? ' 이상' : ''}`;
 // 주소창의 #검색어&r=지역
@@ -111,7 +111,7 @@ export default function App() {
     if (!r) return setStatus({text: '카카오 검색에 연결하지 못했습니다. 잠시 뒤 다시 검색해 주세요.', bad: true});
     if (!inView) { setBrand(chain); writeHash(q, place); }
     if (stores?.list.length) {
-      const known = findRegion(place);
+      const known = parseRegion(place);
       setRegion(known); setFound({list: stores.list, more: null});
       setStatus({text: storeCount(known ? regionName(known) : place, chain, stores) + (isAmbiguous(place) ? ` 이름이 같은 지역이 여러 곳입니다. ‘서울 중구’처럼 시·도를 함께 적으면 정확합니다.` : '')});
       return fit(stores.list, m);
@@ -205,7 +205,7 @@ export default function App() {
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
   const rows = inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}));
   const waiting = saved.some(s => known[s.id] === undefined);
-  const after = region && ALL_REGIONS[ALL_REGIONS.findIndex(r => r.sido === region.sido && r.gu === region.gu) + 1];
+  const after = region && nextRegion(region);
   const message = !inSaved ? status : savedBad ? {text: '저장한 장소를 불러오지 못했습니다. 잠시 뒤 이 탭을 다시 열어 주세요.', bad: true}
     : {text: saved.length ? (waiting ? '저장한 장소를 불러오는 중…' : '이 브라우저에 저장한 장소입니다.') : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
 

@@ -15,7 +15,8 @@
 | `src/PlaceItem.jsx` | 결과 목록의 한 줄 |
 | `src/Overlay.jsx` | 지도 위의 핀과 말풍선 |
 | `src/kakao.js` | 카카오맵 불러오기와 검색, 프랜차이즈 판별 |
-| `src/RegionPicker.jsx` | 검색칸 아래의 시·도, 시·군·구 선택 상자 |
+| `src/RegionPicker.jsx` | 검색칸 아래의 시·도, 시·군·구, 동·읍·면 선택 상자 |
+| `src/dongs.js` | 시·군·구별 법정동·읍·면 이름(출처: 행정안전부) |
 | `src/regions.js` | 전국 시·도와 시·군·구 이름, 공유 주소의 지역 이름 해석 |
 | `src/position.js` | 검색에 쓸 현재 위치 |
 | `src/saved.js` | 저장한 장소 목록 |
