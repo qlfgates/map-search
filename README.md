@@ -6,14 +6,7 @@
 
 ## 고치는 방법
 
-소스는 `src/`에 있습니다. 루트의 `index.html`과 `assets/`는 빌드 결과이므로 직접 고치지 않습니다.
-
-```bash
-npm install
-npm run build
-```
-
-빌드한 뒤 `src/`, `index.html`, `assets/`를 함께 `main`에 올리면 사이트에 반영됩니다. `src/`만 올리면 사이트는 바뀌지 않습니다.
+`src/`의 파일을 고쳐 `main`에 올리면 GitHub Actions가 빌드해 1~2분 뒤 사이트에 반영합니다. GitHub 웹에서 바로 고쳐도 됩니다. 빌드가 실패하면 이전 사이트가 그대로 유지되며, 진행 상황은 **Actions** 탭에서 볼 수 있습니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -25,7 +18,11 @@ npm run build
 | `src/places.js` | 장소 저장과 거리 계산 |
 | `src/styles.css` | 디자인 |
 
-`npm run dev`로 내 컴퓨터에서 볼 때는 표시되는 주소(보통 `http://localhost:5173`)를 아래 도메인 목록에 추가해야 지도가 나옵니다.
+내 컴퓨터에서 미리 보려면 Node.js를 설치하고 `npm install`, `npm run dev`를 차례로 실행합니다. 이때는 표시되는 주소(보통 `http://localhost:5173`)를 아래 도메인 목록에 추가해야 지도가 나옵니다.
+
+## 공개 설정
+
+저장소의 **Settings → Pages → Source**가 `GitHub Actions`여야 합니다. 빌드 절차는 `.github/workflows/deploy.yml`에 있습니다.
 
 ## 카카오 키
 
