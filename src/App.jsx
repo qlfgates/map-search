@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {RESULT_LEVEL, START} from './config.js';
 import {byDistance} from './distance.js';
 import {allPages, findSaved, franchiseIn, franchiseOf, isNamed, latLng, loadKakao, searchFranchise, searchPlaces, sortByDistance} from './kakao.js';
@@ -226,20 +227,30 @@ export default function App({cloud, account, onSwitch}) {
     fit(r.list);
   }
 
-  async function loadMore() {
+  // 다음 결과를 불러온다. toEnd면 남은 결과를 끝까지(카카오가 주는 45곳까지) 불러온다. 성공하면 전체 결과를 돌려준다.
+  async function loadMore(toEnd) {
     const mine = run.current;
+    let all = found;
     setLoadingMore(true);
     try {
-      const r = await found.more();
-      if (mine !== run.current) return;
-      const all = {...found, list: [...found.list, ...r.list], more: r.more, capped: r.capped};
-      setFound(all); setStatus({text: summary(found.label || query, all) + (found.note || '')});
+      do {
+        const r = await all.more();
+        if (mine !== run.current) return null;
+        all = {...all, list: [...all.list, ...r.list], more: r.more, capped: r.capped};
+      } while (toEnd && all.more);
+      // 바로 이어서 인쇄할 수 있도록 화면에 먼저 반영한다.
+      flushSync(() => { setFound(all); setStatus({text: summary(found.label || query, all) + (found.note || '')}); });
+      return all;
     } catch {
       if (mine === run.current) setStatus({text: '결과를 더 불러오지 못했습니다. 다시 눌러 주세요.', bad: true});
+      return null;
     } finally {
       if (mine === run.current) setLoadingMore(false);
     }
   }
+  // 인쇄와 엑셀은 '결과 더 보기'를 누르지 않았어도 전체 결과를 내보낸다.
+  const allFound = async () => found.more ? loadMore(true) : found;
+  async function print() { if (await allFound()) window.print(); }
 
   function select(p) { setActive(p); goTo(p, 3); seen(p); }
 
@@ -287,9 +298,11 @@ export default function App({cloud, account, onSwitch}) {
   }
 
   async function excel() {
+    const all = await allFound();
+    if (!all) return;
     try {
       const {downloadExcel} = await import('./excel.js');
-      downloadExcel(found.list, {query, region: place, date: new Date().toLocaleDateString('sv-SE')});
+      downloadExcel(all.list, {query, region: place, date: new Date().toLocaleDateString('sv-SE')});
     } catch (e) { console.warn(e); window.alert('엑셀 파일을 만들지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.'); }
   }
 
@@ -325,8 +338,8 @@ export default function App({cloud, account, onSwitch}) {
         </nav>
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
         {inResults && found.list.length > 0 && <div id="out">
-          <button type="button" id="toPrint" onClick={() => window.print()}>인쇄</button>
-          <button type="button" id="toExcel" title="카카오맵 링크 목록을 엑셀 파일로 받습니다" onClick={excel}>엑셀(링크)</button>
+          <button type="button" id="toPrint" disabled={loadingMore} onClick={print}>인쇄</button>
+          <button type="button" id="toExcel" title="카카오맵 링크 목록을 엑셀 파일로 받습니다" disabled={loadingMore} onClick={excel}>엑셀(링크)</button>
         </div>}
         <ul id="list">
           {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(store.removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
@@ -334,7 +347,7 @@ export default function App({cloud, account, onSwitch}) {
             : <SavedMissing key={s.id} s={s} no={i + 1} loading={p === undefined} bad={savedBad} onRename={q => rename(s.id, q)} onRemove={() => remove(s.id)} />)}
         </ul>
         {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(store.clearHistory())}>검색 기록 전체 삭제</button>}
-        {inResults && found.more && <button id="more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
+        {inResults && found.more && <button id="more" type="button" disabled={loadingMore} onClick={() => loadMore()}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
         {inResults && after && <button id="next" type="button" onClick={() => goRegion(after)}>다음 지역: {regionName(after)}</button>}
         {account && !(inResults && found.list.length) && <p id="account">{account.name} <button type="button" onClick={account.logout}>로그아웃</button></p>}
       </aside>

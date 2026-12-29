@@ -98,6 +98,7 @@ main{grid-area:1/2/3/3;position:relative;isolation:isolate}
 #out{display:flex;gap:8px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
 #out button{min-height:36px;padding:0 14px;border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);font-size:14px;font-weight:700}
 @media(max-width:760px){#out{padding:0 16px 10px}}
+#out button:disabled{opacity:.6}
 #print{display:none}
 @media print{
  html,body,#root{height:auto}
