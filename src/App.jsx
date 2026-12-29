@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {RESULT_LEVEL, START} from './config.js';
-import {findSaved, franchiseOf, latLng, loadKakao, searchFranchise, searchPlaces} from './kakao.js';
+import {byDistance} from './distance.js';
+import {findSaved, franchiseOf, isNamed, latLng, loadKakao, searchFranchise, searchPlaces, sortByDistance} from './kakao.js';
 import HistoryList from './HistoryList.jsx';
 import {addHistory, addSeen, clearHistory, historyKey, loadHistory, removeHistory} from './history.js';
 import {currentPosition} from './position.js';
@@ -11,7 +12,7 @@ import SavedMissing from './SavedMissing.jsx';
 import RegionPicker from './RegionPicker.jsx';
 import {isAmbiguous, nextRegion, parseRegion, pickable, regionName} from './regions.js';
 
-const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more ? ' 이상' : ''}`;
+const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more || r.capped ? ' 이상' : ''}`;
 // 주소창의 #검색어&r=지역
 const readHash = () => { try { return location.hash.slice(1).split('&r=').map(decodeURIComponent); } catch { return []; } };
 const writeHash = (q, area) => history.replaceState(null, '', '#' + encodeURIComponent(q) + (area ? '&r=' + encodeURIComponent(area) : ''));
@@ -76,15 +77,15 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'saved' || !map) return;
     const groups = {}, all = {...known};
-    for (const s of saved) if (known[s.id] === undefined) (groups[JSON.stringify([s.q, s.at])] ||= []).push(s.id);
+    for (const s of saved) if (known[s.id] === undefined) (groups[JSON.stringify([s.q, s.at, s.near])] ||= []).push(s.id);
     if (!Object.keys(groups).length) return;
     let off = false;
     (async () => {
       setSavedBad(false);
       for (const [key, ids] of Object.entries(groups)) {
-        const [q, at] = JSON.parse(key);
+        const [q, at, near] = JSON.parse(key);
         let r;
-        try { r = await findSaved(q, at, ids); } catch { if (!off) setSavedBad(true); return; }
+        try { r = await findSaved(q, at, near, ids); } catch { if (!off) setSavedBad(true); return; }
         if (off) return;
         Object.assign(all, r); setKnown(k => ({...k, ...r}));
       }
@@ -93,7 +94,15 @@ export default function App() {
     return () => { off = true; };
   }, [tab, map, saved]);
 
-  // 지역을 고르지 않았으면 내 위치에서 가까운 곳을 우선한다.
+  // 지역을 고른 검색에 쓰는 내 위치. 이미 알거나 권한이 있을 때만 쓰고, 권한을 새로 묻지 않는다.
+  async function knownPosition() {
+    if (here) return here;
+    const at = await currentPosition(false);
+    if (at) setHere(at);
+    return at;
+  }
+
+  // 위치를 알면 결과를 가까운 순서로 정렬한다. 지역을 고르지 않았으면 내 위치 둘레에서 찾는다.
   // where: 찾을 지역. 예전 공유 주소에는 '정자동'처럼 선택 상자에 없는 이름도 있다. inView: 고른 지역 대신 지금 보이는 지도 안에서 찾는다.
   async function search(text, {where = '', inView = false, m = map, ask = true} = {}) {
     let q = text.trim(), place = inView ? '' : where.trim();
@@ -114,26 +123,35 @@ export default function App() {
       if (mine !== run.current) return;
       if (at) setHere(at);
       setStatus({text: `‘${full}’ 검색 중…`});
+    } else {
+      at = await knownPosition();
+      if (mine !== run.current) return;
     }
+    const anywhere = !place && !inView;
     try {
-      r = await searchPlaces(full, {bounds, at});
+      r = await searchPlaces(full, {bounds, at: anywhere ? at : null});
       if (!inView) chain = franchiseOf(q, r.list);
       if (chain && place && mine === run.current) stores = await searchFranchise(chain, place, r);
+      if (at && !stores?.list.length && mine === run.current) r = await sortByDistance(q, r, at, anywhere);
     } catch { r = null; }
     if (mine !== run.current) return;
     if (!r) return setStatus({text: '카카오 검색에 연결하지 못했습니다. 잠시 뒤 다시 검색해 주세요.', bad: true});
     if (!inView) { setBrand(chain); writeHash(q, place); if (r.list.length) record(q, place); }
     if (stores?.list.length) {
       const known = parseRegion(place);
-      setRegion(known); setFound({list: stores.list, more: null});
-      setStatus({text: storeCount(known ? regionName(known) : place, chain, stores) + (isAmbiguous(place) ? ` 이름이 같은 지역이 여러 곳입니다. ‘서울 중구’처럼 시·도를 함께 적으면 정확합니다.` : '')});
+      setRegion(known); setFound({list: byDistance(stores.list, at), more: null});
+      setStatus({text: storeCount(known ? regionName(known) : place, chain, stores) + (at ? ' · 가까운 순' : '') + (isAmbiguous(place) ? ` 이름이 같은 지역이 여러 곳입니다. ‘서울 중구’처럼 시·도를 함께 적으면 정확합니다.` : '')});
       return fit(stores.list, m);
     }
-    const note = !r.page || place || inView ? '' : at ? ' (내 위치 우선)' : ' (위치 권한을 허용하면 가까운 곳부터 보여 줍니다)';
+    const note = !r.page ? '' : at ? ' · 가까운 순' : anywhere ? ' (위치 권한을 허용하면 가까운 곳부터 보여 줍니다)' : '';
     setFound({...r, label: full, note});
     setStatus({text: stores ? `주소에 ‘${place}’이(가) 들어간 ‘${chain}’ 매장이 없어 가까운 매장을 보여 줍니다.`
       : r.list.length ? summary(full, r) + note : `‘${full}’에 맞는 장소가 없습니다. ${inView ? '지도를 넓히거나 ' : ''}이름을 줄이거나 도로명 주소로 검색해 보세요.`});
-    if (r.list.length && !inView) { setActive(r.list[0]); goTo(r.list[0], RESULT_LEVEL, m); }
+    if (r.list.length && !inView) {
+      // 이름이 검색어와 같은 곳이 있으면 목록 순서와 상관없이 그곳을 먼저 보여 준다.
+      const main = r.list.find(p => isNamed(p, q)) || r.list[0];
+      setActive(main); goTo(main, RESULT_LEVEL, m);
+    }
   }
 
   // 선택 상자에서 지역을 골랐을 때. 검색어가 있으면 바로 찾고, 없으면 검색어를 기다린다.
@@ -149,13 +167,15 @@ export default function App() {
     setInput(brand); setQuery(brand); setRegion(next); setArea(name); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false);
     setPastKey(''); setFound({list: [], more: null}); setStatus({text: `${name}의 ‘${brand}’ 매장을 찾는 중…`});
     let r;
+    const at = await knownPosition();
+    if (mine !== run.current) return;
     try { r = await searchFranchise(brand, name); } catch { r = null; }
     if (mine !== run.current) return;
     if (!r) return setStatus({text: '카카오 검색에 연결하지 못했습니다. 잠시 뒤 지역을 다시 골라 주세요.', bad: true});
     writeHash(brand, name);
     if (r.list.length) record(brand, name);
-    setFound({list: r.list, more: null});
-    setStatus({text: r.list.length ? storeCount(name, brand, r) : `${name}에는 ‘${brand}’ 매장이 검색되지 않습니다.`});
+    setFound({list: byDistance(r.list, at), more: null});
+    setStatus({text: r.list.length ? storeCount(name, brand, r) + (at ? ' · 가까운 순' : '') : `${name}에는 ‘${brand}’ 매장이 검색되지 않습니다.`});
     fit(r.list);
   }
 
@@ -165,7 +185,7 @@ export default function App() {
     try {
       const r = await found.more();
       if (mine !== run.current) return;
-      const all = {...found, list: [...found.list, ...r.list], more: r.more};
+      const all = {...found, list: [...found.list, ...r.list], more: r.more, capped: r.capped};
       setFound(all); setStatus({text: summary(found.label || query, all) + (found.note || '')});
     } catch {
       if (mine === run.current) setStatus({text: '결과를 더 불러오지 못했습니다. 다시 눌러 주세요.', bad: true});
@@ -196,8 +216,8 @@ export default function App() {
   function toggle(p, id = p.id) {
     if (saved.some(s => s.id === id)) return remove(id);
     setKnown(k => ({...k, [id]: p}));
-    const at = p.at && {lat: +p.at.lat.toFixed(2), lng: +p.at.lng.toFixed(2)};
-    update([...saved, {id, q: p.q, ...(at && {at})}]);
+    const at = p.at && {lat: +p.at.lat.toFixed(4), lng: +p.at.lng.toFixed(4)};
+    update([...saved, {id, q: p.q, ...(at && {at}), ...(p.near && {near: true})}]);
   }
   function rename(id, q) {
     setKnown(({[id]: _, ...rest}) => rest);

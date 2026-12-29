@@ -1,4 +1,5 @@
 import {KAKAO_KEY} from './config.js';
+import {byDistance, meters} from './distance.js';
 import {inRegion, parseRegion, regionName} from './regions.js';
 
 let sdk;
@@ -27,12 +28,14 @@ const call = start => new Promise((ok, no) => {
 });
 
 // at을 주면 그 위치에서 가까운 곳을 먼저 준다. 멀어도 이름이 잘 맞는 유명한 곳은 그대로 나온다.
-async function places(q, {bounds, at} = {}, page = 1) {
-  const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds}), ...(at && {location: latLng(at)})}));
+// near도 주면 이름이 맞는 정도와 상관없이 가까운 순서로만 준다.
+async function places(q, {bounds, at, near} = {}, page = 1) {
+  const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds}), ...(at && {location: latLng(at)}), ...(near && {sort: window.kakao.maps.services.SortBy.DISTANCE})}));
   return {
     page,
-    more: more ? () => places(q, {bounds, at}, page + 1) : null,
-    list: data.map(d => ({id: d.id, q, at, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+    capped: page === 3 && data.length === 15,    // 카카오가 주는 45곳을 모두 채웠다.
+    more: more ? () => places(q, {bounds, at, near}, page + 1) : null,
+    list: data.map(d => ({id: d.id, q, at, near, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
   };
 }
 
@@ -59,8 +62,24 @@ export async function searchPlaces(q, {bounds, at} = {}) {
   return {list: [], more: null};
 }
 
+export const isNamed = (p, q) => norm(p.name) === norm(q);
+
+// 검색 결과 r을 at에서 가까운 순서로 바꾼다. anywhere: 지역이나 지도 범위를 정하지 않은 검색
+export async function sortByDistance(q, r, at, anywhere) {
+  if (!r.page || !r.list.length) return r;    // 주소 검색 결과
+  // '카페'처럼 근처에서 찾는 말이면 카카오에서 가까운 순서로 다시 받는다.
+  // '부산역'이나 '강남역 카페'에 그렇게 하면 이름이 비슷한 엉뚱한 곳이 나오므로, 잘 맞는 결과를 모두 받아 직접 정렬한다.
+  if (anywhere && !r.list.some(p => isNamed(p, q)) && meters(r.list[0], at) < 3000) {
+    const near = await places(q, {at, near: true});
+    if (near.list.length) return near;
+  }
+  const list = [...r.list];
+  while (r.more) { r = await r.more(); list.push(...r.list); }
+  return {...r, list: byDistance(list, at)};
+}
+
 // 저장한 장소들을 같은 검색어로 다시 찾는다. 결과: {id: 장소 또는 null}
-export async function findSaved(q, at, ids) {
+export async function findSaved(q, at, near, ids) {
   const out = Object.fromEntries(ids.map(id => [id, null]));
   if (!q) return out;
   const addrs = ids.filter(id => id.startsWith('addr:')), wanted = new Set(ids.filter(id => !id.startsWith('addr:')));
@@ -68,10 +87,12 @@ export async function findSaved(q, at, ids) {
     const {list} = await addresses(q);
     for (const id of addrs) if (list[+id.split(':')[1]]) out[id] = {...list[+id.split(':')[1]], id};
   }
-  let r = wanted.size ? await places(q, {at}) : null;
-  while (r) {
-    for (const p of r.list) if (wanted.delete(p.id)) out[p.id] = p;
-    r = wanted.size && r.more ? await r.more() : null;
+  for (const how of near ? [{at, near}, {at}] : [{at}]) {
+    let r = wanted.size ? await places(q, how) : null;
+    while (r) {
+      for (const p of r.list) if (wanted.delete(p.id)) out[p.id] = p;
+      r = wanted.size && r.more ? await r.more() : null;
+    }
   }
   return out;
 }
