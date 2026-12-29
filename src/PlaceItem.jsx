@@ -26,7 +26,7 @@ function Links({p, onOpen}) {
 export default function PlaceItem({p, no, active, saved, inSaved, seen, here, onSelect, onToggle, onOpen}) {
   const li = useRef(null);
   useEffect(() => { if (active) li.current.scrollIntoView({block: 'nearest'}); }, [active]);
-  const lines = [p.kind, p.addr, p.tel, here && '내 위치에서 ' + distance(p, here)].filter(Boolean);
+  const lines = [p.addr, p.tel, here && '내 위치에서 ' + distance(p, here)].filter(Boolean);
   return (
     <li ref={li} className={active ? 'on' : ''}>
       <button type="button" className="item" onClick={onSelect}>

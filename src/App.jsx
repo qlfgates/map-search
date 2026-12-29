@@ -143,7 +143,7 @@ export default function App() {
       setStatus({text: storeCount(known ? regionName(known) : place, chain, stores) + (at ? ' · 가까운 순' : '') + (isAmbiguous(place) ? ` 이름이 같은 지역이 여러 곳입니다. ‘서울 중구’처럼 시·도를 함께 적으면 정확합니다.` : '')});
       return fit(stores.list, m);
     }
-    const note = !r.page ? '' : at ? ' · 가까운 순' : anywhere ? ' (위치 권한을 허용하면 가까운 곳부터 보여 줍니다)' : '';
+    const note = !r.page ? '' : at ? ' · 가까운 순' : anywhere ? ' (위치 권한 허용시 거리순)' : '';
     setFound({...r, label: full, note});
     setStatus({text: stores ? `주소에 ‘${place}’이(가) 들어간 ‘${chain}’ 매장이 없어 가까운 매장을 보여 줍니다.`
       : r.list.length ? summary(full, r) + note : `‘${full}’에 맞는 장소가 없습니다. ${inView ? '지도를 넓히거나 ' : ''}이름을 줄이거나 도로명 주소로 검색해 보세요.`});
