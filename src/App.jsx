@@ -6,7 +6,7 @@ import {loadSaved, storeSaved} from './saved.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import SavedMissing from './SavedMissing.jsx';
-import FranchiseBar from './FranchiseBar.jsx';
+import RegionPicker from './RegionPicker.jsx';
 import {ALL_REGIONS, findRegion, isAmbiguous, regionName} from './regions.js';
 
 const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more ? ' 이상' : ''}`;
@@ -123,9 +123,17 @@ export default function App() {
     if (r.list.length && !inView) { setActive(r.list[0]); goTo(r.list[0], 3, m); }
   }
 
+  // 선택 상자에서 지역을 골랐을 때. 검색어가 있으면 바로 찾고, 없으면 검색어를 기다린다.
+  function pickRegion(next) {
+    const text = input.trim();
+    setArea(regionName(next));
+    if (!text) return inputBox.current.focus();
+    if (brand && text === query) showRegion(next); else search(text, {where: regionName(next)});
+  }
+
   async function showRegion(next) {
     const mine = ++run.current, name = regionName(next);
-    setRegion(next); setArea(name); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false);
+    setInput(brand); setQuery(brand); setRegion(next); setArea(name); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false);
     setFound({list: [], more: null}); setStatus({text: `${name}의 ‘${brand}’ 매장을 찾는 중…`});
     let r;
     try { r = await searchFranchise(brand, name); } catch { r = null; }
@@ -215,6 +223,7 @@ export default function App() {
             <input id="where" type="search" value={area} onChange={e => setArea(e.target.value)} list="regions" placeholder="예: 강남구, 분당, 제주시" autoComplete="off" maxLength={50} />
           </div>
           <datalist id="regions">{ALL_REGIONS.map(r => <option key={regionName(r)} value={regionName(r)} />)}</datalist>
+          <RegionPicker area={area} onArea={setArea} onPick={pickRegion} />
         </form>
       </header>
       <aside>
@@ -223,7 +232,6 @@ export default function App() {
           <button id="tabS" type="button" aria-pressed={inSaved} onClick={() => show('saved')}>저장한 장소{saved.length ? ` ${saved.length}` : ''}</button>
         </nav>
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
-        {!inSaved && brand && <FranchiseBar brand={brand} region={region} onPick={showRegion} />}
         <ul id="list">
           {rows.map(({p, s}, i) => p
             ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} />
