@@ -229,11 +229,13 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>장소 지도 검색</h1>
         <form id="form" role="search" onSubmit={e => { e.preventDefault(); search(input, {where: area}); }}>
-          <div className="field">
-          <input id="q" ref={inputBox} type="search" value={input} onChange={e => setInput(e.target.value)} placeholder="장소 이름 또는 주소" aria-label="장소 이름 또는 주소" autoComplete="off" maxLength={200} />
-          <button id="go">검색</button>
+          <div className="top">
+            <h1>검색</h1>
+            <div className="field">
+            <input id="q" ref={inputBox} type="search" value={input} onChange={e => setInput(e.target.value)} placeholder="장소 이름 또는 주소" aria-label="장소 이름 또는 주소" autoComplete="off" maxLength={200} />
+            <button id="go">검색</button>
+            </div>
           </div>
           <RegionPicker area={area} onArea={setArea} onPick={pickRegion} />
         </form>
