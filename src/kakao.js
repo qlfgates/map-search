@@ -26,12 +26,13 @@ const call = start => new Promise((ok, no) => {
   });
 });
 
-async function places(q, bounds, page = 1) {
-  const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds})}));
+// at을 주면 그 위치에서 가까운 곳을 먼저 준다. 멀어도 이름이 잘 맞는 유명한 곳은 그대로 나온다.
+async function places(q, {bounds, at} = {}, page = 1) {
+  const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds}), ...(at && {location: latLng(at)})}));
   return {
     page,
-    more: more ? () => places(q, bounds, page + 1) : null,
-    list: data.map(d => ({id: d.id, q, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+    more: more ? () => places(q, {bounds, at}, page + 1) : null,
+    list: data.map(d => ({id: d.id, q, at, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
   };
 }
 
@@ -44,13 +45,13 @@ async function addresses(q) {
 }
 
 // 결과: {list, more}. more는 다음 페이지를 가져오는 함수이거나 null이다.
-export async function searchPlaces(q, bounds) {
+export async function searchPlaces(q, {bounds, at} = {}) {
   // '세종대로 110'처럼 주소로 보이면 주소부터, 아니면 장소부터 찾는다. 지도 범위 검색은 장소만 된다.
   const steps = bounds ? [places] : /(로|길|동|리|가)\s*\d/.test(q) ? [addresses, places] : [places, addresses];
   let error;
   for (const step of steps) {
     try {
-      const r = await step(q, step === places ? bounds : undefined);
+      const r = await step(q, {bounds, at});
       if (r.list.length) return r;
     } catch (e) { console.warn(e); error = e; }
   }
@@ -59,7 +60,7 @@ export async function searchPlaces(q, bounds) {
 }
 
 // 저장한 장소들을 같은 검색어로 다시 찾는다. 결과: {id: 장소 또는 null}
-export async function findSaved(q, ids) {
+export async function findSaved(q, at, ids) {
   const out = Object.fromEntries(ids.map(id => [id, null]));
   if (!q) return out;
   const addrs = ids.filter(id => id.startsWith('addr:')), wanted = new Set(ids.filter(id => !id.startsWith('addr:')));
@@ -67,7 +68,7 @@ export async function findSaved(q, ids) {
     const {list} = await addresses(q);
     for (const id of addrs) if (list[+id.split(':')[1]]) out[id] = {...list[+id.split(':')[1]], id};
   }
-  let r = wanted.size ? await places(q) : null;
+  let r = wanted.size ? await places(q, {at}) : null;
   while (r) {
     for (const p of r.list) if (wanted.delete(p.id)) out[p.id] = p;
     r = wanted.size && r.more ? await r.more() : null;

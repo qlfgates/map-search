@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
-import {EXAMPLES, START} from './config.js';
+import {START} from './config.js';
 import {findSaved, franchiseOf, latLng, loadKakao, searchFranchise, searchPlaces} from './kakao.js';
+import {currentPosition} from './position.js';
 import {loadSaved, storeSaved} from './saved.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
@@ -54,7 +55,7 @@ export default function App() {
       setMap(m);
       setStatus({text: '장소 이름이나 주소를 입력하면 지도에 표시됩니다.'});
       const [q, where] = readHash();
-      if (q) search(q, {where, m});
+      if (q) search(q, {where, m, ask: false});
     }).catch(() => off || setStatus({text: '카카오맵을 불러오지 못했습니다. JavaScript 키, 등록한 도메인, 카카오맵 사용 설정을 확인해 주세요.', bad: true}));
     return () => { off = true; resize?.disconnect(); };
   }, []);
@@ -63,14 +64,15 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'saved' || !map) return;
     const groups = {}, all = {...known};
-    for (const s of saved) if (known[s.id] === undefined) (groups[s.q] ||= []).push(s.id);
+    for (const s of saved) if (known[s.id] === undefined) (groups[JSON.stringify([s.q, s.at])] ||= []).push(s.id);
     if (!Object.keys(groups).length) return;
     let off = false;
     (async () => {
       setSavedBad(false);
-      for (const [q, ids] of Object.entries(groups)) {
+      for (const [key, ids] of Object.entries(groups)) {
+        const [q, at] = JSON.parse(key);
         let r;
-        try { r = await findSaved(q, ids); } catch { if (!off) setSavedBad(true); return; }
+        try { r = await findSaved(q, at, ids); } catch { if (!off) setSavedBad(true); return; }
         if (off) return;
         Object.assign(all, r); setKnown(k => ({...k, ...r}));
       }
@@ -79,8 +81,9 @@ export default function App() {
     return () => { off = true; };
   }, [tab, map, saved]);
 
+  // 지역 칸이 비어 있으면 내 위치에서 가까운 곳을 우선한다.
   // where: 지역 칸의 글. inView: 지역 칸 대신 지금 보이는 지도 안에서 찾는다.
-  async function search(text, {where = '', inView = false, m = map} = {}) {
+  async function search(text, {where = '', inView = false, m = map, ask = true} = {}) {
     let q = text.trim(), place = inView ? '' : where.trim();
     if (!m) return;
     if (!q && !place) { inputBox.current.focus(); return; }
@@ -91,9 +94,16 @@ export default function App() {
     setQuery(q); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false); setRegion(null);
     if (!inView) setBrand('');
     setFound({list: [], more: null}); setStatus({text: `‘${full}’ 검색 중…`});
-    let r, chain = '', stores = null;
+    let r, at, chain = '', stores = null;
+    if (!place && !inView) {
+      setStatus({text: '내 위치를 확인하는 중… 위치 권한을 물으면 ‘허용’을 눌러 주세요.'});
+      at = await currentPosition(ask);
+      if (mine !== run.current) return;
+      if (at) setHere(at);
+      setStatus({text: `‘${full}’ 검색 중…`});
+    }
     try {
-      r = await searchPlaces(full, bounds);
+      r = await searchPlaces(full, {bounds, at});
       if (!inView) chain = franchiseOf(q, r.list);
       if (chain && place && mine === run.current) stores = await searchFranchise(chain, place, r);
     } catch { r = null; }
@@ -106,9 +116,10 @@ export default function App() {
       setStatus({text: storeCount(known ? regionName(known) : place, chain, stores) + (isAmbiguous(place) ? ` 이름이 같은 지역이 여러 곳입니다. ‘서울 중구’처럼 시·도를 함께 적으면 정확합니다.` : '')});
       return fit(stores.list, m);
     }
-    setFound({...r, label: full});
+    const note = !r.page || place || inView ? '' : at ? ' (내 위치 우선)' : ' (위치 권한을 허용하면 가까운 곳부터 보여 줍니다)';
+    setFound({...r, label: full, note});
     setStatus({text: stores ? `주소에 ‘${place}’이(가) 들어간 ‘${chain}’ 매장이 없어 가까운 매장을 보여 줍니다.`
-      : r.list.length ? summary(full, r) : `‘${full}’에 맞는 장소가 없습니다. ${inView ? '지도를 넓히거나 ' : ''}이름을 줄이거나 도로명 주소로 검색해 보세요.`});
+      : r.list.length ? summary(full, r) + note : `‘${full}’에 맞는 장소가 없습니다. ${inView ? '지도를 넓히거나 ' : ''}이름을 줄이거나 도로명 주소로 검색해 보세요.`});
     if (r.list.length && !inView) { setActive(r.list[0]); goTo(r.list[0], 3, m); }
   }
 
@@ -133,7 +144,7 @@ export default function App() {
       const r = await found.more();
       if (mine !== run.current) return;
       const all = {...found, list: [...found.list, ...r.list], more: r.more};
-      setFound(all); setStatus({text: summary(found.label || query, all)});
+      setFound(all); setStatus({text: summary(found.label || query, all) + (found.note || '')});
     } catch {
       if (mine === run.current) setStatus({text: '결과를 더 불러오지 못했습니다. 다시 눌러 주세요.', bad: true});
     } finally {
@@ -162,11 +173,12 @@ export default function App() {
   function toggle(p, id = p.id) {
     if (saved.some(s => s.id === id)) return remove(id);
     setKnown(k => ({...k, [id]: p}));
-    update([...saved, {id, q: p.q}]);
+    const at = p.at && {lat: +p.at.lat.toFixed(2), lng: +p.at.lng.toFixed(2)};
+    update([...saved, {id, q: p.q, ...(at && {at})}]);
   }
   function rename(id, q) {
     setKnown(({[id]: _, ...rest}) => rest);
-    update(saved.map(s => s.id === id ? {...s, q} : s));
+    update(saved.map(s => s.id === id ? {id, q} : s));
   }
 
   function locate() {
@@ -204,9 +216,6 @@ export default function App() {
           </div>
           <datalist id="regions">{ALL_REGIONS.map(r => <option key={regionName(r)} value={regionName(r)} />)}</datalist>
         </form>
-        <div id="chips" role="group" aria-label="검색 예시">
-          {EXAMPLES.map(x => <button key={x} type="button" onClick={() => search(x)}>{x}</button>)}
-        </div>
       </header>
       <aside>
         <nav>
