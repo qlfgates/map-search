@@ -1,6 +1,7 @@
 // 검색 기록 DB(브라우저의 IndexedDB). 카카오 정책상 검색 결과 값(이름, 주소, 좌표 등)은 넣지 않는다.
 //   {key, q: 검색어, region: 고른 지역, time: 검색한 시간(ms), places: 눌러 본 장소의 카카오 ID}
-const DB = 'map-search', STORE = 'history', MAX = 500;
+const DB = 'map-search', STORE = 'history';
+export const MAX = 500;
 export const historyKey = (q, region) => region + '|' + q;
 
 let opened;

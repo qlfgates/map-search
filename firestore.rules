@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // 이메일이 확인된 로그인인지
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    // allowed 컬렉션에 이메일(소문자)을 이름으로 한 문서가 있는 사람만 쓸 수 있다.
+    function isAllowed() {
+      return verified() && exists(/databases/$(db)/documents/allowed/$(request.auth.token.email.lower()));
+    }
+    // 허용 목록은 Firebase 콘솔에서만 고친다. 자기 이메일이 있는지만 확인할 수 있다.
+    match /allowed/{email} {
+      allow get: if verified() && email == request.auth.token.email.lower();
+    }
+    // 저장한 장소와 검색 기록은 본인만 읽고 쓴다.
+    match /users/{uid} {
+      allow read, write: if isAllowed() && request.auth.uid == uid;
+    }
+  }
+}

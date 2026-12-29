@@ -23,6 +23,9 @@
 | `src/HistoryList.jsx` | '최근 검색' 목록 |
 | `src/saved.js` | 저장한 장소 목록 |
 | `src/SavedMissing.jsx` | 다시 찾지 못한 저장 장소 |
+| `src/Root.jsx`, `src/Gate.jsx`, `src/Login.jsx` | 로그인 페이지와 허용된 계정 확인 |
+| `src/firebase.js`, `src/cloud.js` | Firebase 연결, 계정에 저장한 장소와 기록 |
+| `firestore.rules` | 계정 데이터 접근 규칙(Firebase 콘솔에 붙여 넣는다) |
 | `src/tablets.js` | 'T존재' 표시 |
 | `src/torder.js` | 티오더가 공개한 설치 매장의 대조용 값(`node scripts/update-torder.mjs`로 갱신) |
 | `src/distance.js` | 거리 계산과 거리순 정렬 |
@@ -33,6 +36,13 @@
 ## 공개 설정
 
 저장소의 **Settings → Pages → Source**가 `GitHub Actions`여야 합니다. 빌드 절차는 `.github/workflows/deploy.yml`에 있습니다.
+
+## 로그인
+
+`src/config.js`의 `FIREBASE`가 `null`이면 로그인 없이 쓰고, 설정값을 넣으면 허용한 계정으로 로그인해야 쓸 수 있습니다. 저장한 장소와 검색 기록은 이때 계정(Firestore의 `users/{uid}`)에 남습니다. 넣기 전에 Firebase 콘솔에서 `firestore.rules`를 게시해야 합니다.
+
+- 사용자 허용: Firestore의 `allowed` 컬렉션에 이메일(소문자)을 문서 ID로 추가합니다. 지우면 허용이 취소됩니다.
+- 사이트 코드는 공개되어 있어 로그인 화면은 검색 화면을 가리는 역할만 합니다. 계정 데이터는 규칙이 지킵니다.
 
 ## 카카오 정책
 

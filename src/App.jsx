@@ -23,14 +23,18 @@ const readHash = () => { try { return location.hash.slice(1).split('&r=').map(de
 const writeHash = (q, area) => history.replaceState(null, '', '#' + encodeURIComponent(q) + (area ? '&r=' + encodeURIComponent(area) : ''));
 const storeCount = (name, brand, r) => `${name} ‘${brand}’ 매장 ${r.list.length}곳${r.full ? ' (매장이 더 있을 수 있습니다. 지역을 더 좁히거나 지도를 확대해 ‘이 지역에서 다시 검색’을 눌러 보세요.)' : ''}`;
 
-export default function App() {
+const local = {loadHistory, addHistory, addSeen, removeHistory, clearHistory, storeSaved};
+
+// cloud: 로그인한 계정의 저장소. 없으면 이 브라우저에 저장한다.
+export default function App({cloud, account}) {
+  const store = cloud || local;
   const [map, setMap] = useState(null);
   const [input, setInput] = useState('');
   const [area, setArea] = useState('');           // 선택 상자에서 고른 지역
   const [query, setQuery] = useState('');
   const [found, setFound] = useState({list: [], more: null});
   const [status, setStatus] = useState({text: '카카오맵을 불러오는 중…'});
-  const [saved, setSaved] = useState(loadSaved);
+  const [saved, setSaved] = useState(() => cloud ? cloud.saved : loadSaved());
   // 저장한 장소의 정보. 이번 방문 동안 화면에 보여 줄 때만 쓰고 저장하지 않는다. null은 찾지 못한 장소다.
   const [known, setKnown] = useState(() => Object.fromEntries(saved.filter(s => s.p).map(s => [s.id, s.p])));
   const [savedBad, setSavedBad] = useState(false);
@@ -73,16 +77,18 @@ export default function App() {
 
   // 검색 기록을 읽거나 고치고, 바뀐 목록을 화면에 반영한다.
   const keep = job => job.then(list => { setPast(list); setPastBad(false); }, () => setPastBad(true));
-  useEffect(() => { keep(loadHistory()); }, []);
-  function record(q, place) { setPastKey(historyKey(q, place)); keep(addHistory(q, place)); }
+  useEffect(() => { keep(store.loadHistory()); }, []);
+  // 다른 기기에서 바꾼 내용을 바로 반영한다.
+  useEffect(() => cloud?.listen(next => { setSaved(next.saved); setPast(next.past); }), [cloud]);
+  function record(q, place) { setPastKey(historyKey(q, place)); keep(store.addHistory(q, place)); }
   // 주소 검색 결과에는 카카오 장소 ID가 없어 남기지 않는다.
-  function seen(p) { if (pastKey && tab === 'results' && /^\d+$/.test(p.id)) keep(addSeen(pastKey, p.id)); }
+  function seen(p) { if (pastKey && tab === 'results' && /^\d+$/.test(p.id)) keep(store.addSeen(pastKey, p.id)); }
 
   // 저장 목록을 열면 아직 정보가 없는 장소를 카카오에서 차례로 다시 찾는다.
   useEffect(() => {
     if (tab !== 'saved' || !map) return;
     const groups = {}, all = {...known};
-    for (const s of saved) if (known[s.id] === undefined) (groups[JSON.stringify([s.q, s.at, s.near])] ||= []).push(s.id);
+    for (const s of saved) if (s.p) all[s.id] = s.p; else if (known[s.id] === undefined) (groups[JSON.stringify([s.q, s.at, s.near])] ||= []).push(s.id);
     if (!Object.keys(groups).length) return;
     let off = false;
     (async () => {
@@ -244,7 +250,7 @@ export default function App() {
     if (next === 'saved' && savedBad) { setSavedBad(false); setSaved([...saved]); }
     setTab(next); setActive(null);
     if (next === 'past') return;
-    fit(next === 'saved' ? saved.map(s => known[s.id]).filter(Boolean) : found.list);
+    fit(next === 'saved' ? saved.map(s => s.p || known[s.id]).filter(Boolean) : found.list);
   }
 
   function fit(ps, m = map) {
@@ -255,7 +261,10 @@ export default function App() {
     quiet(); m.setBounds(b);
   }
 
-  function update(next) { setSaved(next); storeSaved(next); }
+  function update(next) {
+    setSaved(next);
+    if (cloud) cloud.storeSaved(next).catch(() => setSaved(cloud.saved)); else store.storeSaved(next);
+  }
   const remove = id => update(saved.filter(s => s.id !== id));
   function toggle(p, id = p.id) {
     if (saved.some(s => s.id === id)) return remove(id);
@@ -283,12 +292,12 @@ export default function App() {
   const inSaved = tab === 'saved', inPast = tab === 'past', inResults = tab === 'results';
   const seenIds = new Set(past.find(h => h.key === pastKey)?.places), savedIds = new Set(saved.map(s => s.id));
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
-  const rows = (inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}))).map(r => ({...r, t: r.p && tabletOf(r.p)}));
-  const waiting = saved.some(s => known[s.id] === undefined);
+  const rows = (inSaved ? saved.map(s => ({s, p: s.p || known[s.id]})) : found.list.map(p => ({p}))).map(r => ({...r, t: r.p && tabletOf(r.p)}));
+  const waiting = saved.some(s => !s.p && known[s.id] === undefined);
   const after = region && nextRegion(region);
-  const message = inPast ? {text: pastBad ? '이 브라우저에서는 검색 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.' : past.length ? '누르면 같은 조건으로 다시 검색합니다. 기록은 이 브라우저에만 남습니다.' : '아직 검색 기록이 없습니다.', bad: pastBad}
+  const message = inPast ? {text: pastBad ? cloud ? '검색 기록을 계정에 저장하지 못했습니다. 인터넷 연결을 확인해 주세요.' : '이 브라우저에서는 검색 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.' : past.length ? '누르면 같은 조건으로 다시 검색합니다. ' + (cloud ? '기록은 내 계정에 남습니다.' : '기록은 이 브라우저에만 남습니다.') : '아직 검색 기록이 없습니다.', bad: pastBad}
     : !inSaved ? status : savedBad ? {text: '저장한 장소를 불러오지 못했습니다. 잠시 뒤 이 탭을 다시 열어 주세요.', bad: true}
-    : {text: saved.length ? (waiting ? '저장한 장소를 불러오는 중…' : '이 브라우저에 저장한 장소입니다.') : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
+    : {text: saved.length ? (waiting ? '저장한 장소를 불러오는 중…' : `${cloud ? '내 계정' : '이 브라우저'}에 저장한 장소입니다.`) : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
 
   return (
     <>
@@ -312,13 +321,14 @@ export default function App() {
         </nav>
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
         <ul id="list">
-          {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
+          {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(store.removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
             ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} tablet={t} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
             : <SavedMissing key={s.id} s={s} no={i + 1} loading={p === undefined} bad={savedBad} onRename={q => rename(s.id, q)} onRemove={() => remove(s.id)} />)}
         </ul>
-        {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(clearHistory())}>검색 기록 전체 삭제</button>}
+        {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(store.clearHistory())}>검색 기록 전체 삭제</button>}
         {inResults && found.more && <button id="more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
         {inResults && after && <button id="next" type="button" onClick={() => goRegion(after)}>다음 지역: {regionName(after)}</button>}
+        {account && !(inResults && found.list.length) && <p id="account">{account.email} <button type="button" onClick={account.logout}>로그아웃</button></p>}
       </aside>
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
