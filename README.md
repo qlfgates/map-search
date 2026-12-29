@@ -14,7 +14,9 @@
 | `src/App.jsx` | 화면 전체와 검색 흐름 |
 | `src/PlaceItem.jsx` | 결과 목록의 한 줄 |
 | `src/Overlay.jsx` | 지도 위의 핀과 말풍선 |
-| `src/kakao.js` | 카카오맵 불러오기와 검색 |
+| `src/kakao.js` | 카카오맵 불러오기와 검색, 프랜차이즈 판별 |
+| `src/FranchiseBar.jsx` | 프랜차이즈 전국 매장의 지역 선택 |
+| `src/regions.js` | 전국 시·도와 시·군·구 이름 |
 | `src/places.js` | 장소 저장과 거리 계산 |
 | `src/styles.css` | 디자인 |
 

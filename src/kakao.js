@@ -54,3 +54,35 @@ export async function searchPlaces(q, bounds) {
   if (error) throw error;
   return {list: [], more: null};
 }
+
+const norm = t => (t || '').toLowerCase().replace(/[\s&·.,'-]/g, '');
+const lastKind = p => (p.kind || '').split(' > ').pop();
+
+// 검색 결과가 한 음식점 프랜차이즈로 보이면 그 이름을, 아니면 ''를 돌려준다.
+// 카카오는 프랜차이즈의 마지막 분류에 브랜드 이름을 넣는다. 예: 음식점 > 치킨 > 교촌치킨
+export function franchiseOf(q, list) {
+  const count = {};
+  for (const p of list) {
+    const last = lastKind(p);
+    if (p.kind?.startsWith('음식점 > ') && norm(p.name).includes(norm(last))) count[last] = (count[last] || 0) + 1;
+  }
+  const [brand, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0] || [];
+  if (!brand || n < 3 || n < list.length * 0.5) return '';
+  if (norm(brand).includes(norm(q))) return q;
+  return norm(q).includes(norm(brand)) ? brand : '';
+}
+
+// 한 지역의 프랜차이즈 매장을 찾는다. 카카오는 검색 하나에 45곳까지만 주므로, 넘칠 수 있으면 full이 true다.
+export async function searchFranchise(brand, region) {
+  const b = norm(brand), inRegion = p => p.addr.startsWith(region + ' ');
+  const list = [];
+  let r = await places(region + ' ' + brand), page;
+  for (;;) {
+    page = r.list;
+    list.push(...page.filter(p => inRegion(p) && p.kind?.startsWith('음식점') && (norm(p.name).includes(b) || norm(lastKind(p)).includes(b))));
+    // 그 지역 매장이 먼저 나오고 이웃 지역이 뒤에 나온다. 이웃 지역만 있는 쪽부터는 더 부르지 않는다.
+    if (!r.more || !page.some(inRegion)) break;
+    r = await r.more();
+  }
+  return {list, full: page.length === 15 && !r.more && inRegion(page.at(-1))};
+}
