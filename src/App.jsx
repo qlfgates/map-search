@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {START} from './config.js';
+import {RESULT_LEVEL, START} from './config.js';
 import {findSaved, franchiseOf, latLng, loadKakao, searchFranchise, searchPlaces} from './kakao.js';
 import HistoryList from './HistoryList.jsx';
 import {addHistory, addSeen, clearHistory, historyKey, loadHistory, removeHistory} from './history.js';
@@ -133,7 +133,7 @@ export default function App() {
     setFound({...r, label: full, note});
     setStatus({text: stores ? `주소에 ‘${place}’이(가) 들어간 ‘${chain}’ 매장이 없어 가까운 매장을 보여 줍니다.`
       : r.list.length ? summary(full, r) + note : `‘${full}’에 맞는 장소가 없습니다. ${inView ? '지도를 넓히거나 ' : ''}이름을 줄이거나 도로명 주소로 검색해 보세요.`});
-    if (r.list.length && !inView) { setActive(r.list[0]); goTo(r.list[0], 3, m); }
+    if (r.list.length && !inView) { setActive(r.list[0]); goTo(r.list[0], RESULT_LEVEL, m); }
   }
 
   // 선택 상자에서 지역을 골랐을 때. 검색어가 있으면 바로 찾고, 없으면 검색어를 기다린다.

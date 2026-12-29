@@ -10,7 +10,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `src/config.js` | 카카오 키, 처음 위치 |
+| `src/config.js` | 카카오 키, 처음 위치, 검색 직후 지도 축소 단계 |
 | `src/App.jsx` | 화면 전체와 검색 흐름 |
 | `src/PlaceItem.jsx` | 결과 목록의 한 줄 |
 | `src/Overlay.jsx` | 지도 위의 핀과 말풍선 |
