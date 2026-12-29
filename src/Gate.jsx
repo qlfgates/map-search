@@ -38,7 +38,7 @@ export default function Gate() {
         setStep({name: 'ok', user, store});
       } catch (e) {
         console.warn(e);
-        if (mine === turn) setStep({name: e.code === 'permission-denied' ? 'denied' : 'error', user});
+        if (mine === turn) setStep({name: e.code === 'permission-denied' ? 'rules' : 'error', user});
       }
     });
     return () => { turn++; off(); store?.close(); };
@@ -53,6 +53,8 @@ export default function Gate() {
   const [title, text] = {
     verify: ['이메일을 확인해 주세요', '메일로 보낸 링크를 누른 뒤 아래 버튼을 눌러 주세요. 메일이 없으면 스팸함도 확인해 주세요.'],
     denied: ['아직 허용되지 않은 계정입니다', '관리자에게 위의 아이디를 알려 주세요. 허용된 뒤 아래 버튼을 누르면 사용할 수 있습니다.'],
+    // 규칙이 최신이면 허용되지 않은 계정도 자기 이름이 목록에 있는지는 볼 수 있다. 그것도 막히면 규칙이 옛것이다.
+    rules: ['Firebase 규칙을 게시해야 합니다', '허용 목록을 확인할 수 없습니다. 관리자가 Firestore의 규칙 탭에 새 규칙을 붙여 넣고 게시한 뒤 아래 버튼을 눌러 주세요.'],
     error: ['연결하지 못했습니다', '인터넷 연결을 확인하고 다시 시도해 주세요.'],
   }[step.name];
   return (
