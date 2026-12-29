@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {distance} from './places.js';
+import {distance} from './distance.js';
 
 function Links({p}) {
   const [copy, setCopy] = useState('주소 복사');

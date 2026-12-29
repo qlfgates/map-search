@@ -17,7 +17,9 @@
 | `src/kakao.js` | 카카오맵 불러오기와 검색, 프랜차이즈 판별 |
 | `src/FranchiseBar.jsx` | 프랜차이즈 전국 매장의 지역 선택 |
 | `src/regions.js` | 전국 시·도와 시·군·구 이름 |
-| `src/places.js` | 장소 저장과 거리 계산 |
+| `src/saved.js` | 저장한 장소 목록(장소 ID와 검색어만 저장) |
+| `src/SavedMissing.jsx` | 다시 찾지 못한 저장 장소 |
+| `src/distance.js` | 거리 계산 |
 | `src/styles.css` | 디자인 |
 
 내 컴퓨터에서 미리 보려면 Node.js를 설치하고 `npm install`, `npm run dev`를 차례로 실행합니다. 이때는 표시되는 주소(보통 `http://localhost:5173`)를 아래 도메인 목록에 추가해야 지도가 나옵니다.
@@ -25,6 +27,10 @@
 ## 공개 설정
 
 저장소의 **Settings → Pages → Source**가 `GitHub Actions`여야 합니다. 빌드 절차는 `.github/workflows/deploy.yml`에 있습니다.
+
+## 카카오 정책
+
+카카오 검색 결과(이름, 주소, 좌표 등)는 기기나 서버에 저장하지 않습니다. 저장한 장소는 장소 ID와 사용자가 입력한 검색어만 남기고, 목록을 열 때 다시 검색합니다.
 
 ## 카카오 키
 

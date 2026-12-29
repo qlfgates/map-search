@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {EXAMPLES, START} from './config.js';
-import {franchiseOf, latLng, loadKakao, searchFranchise, searchPlaces} from './kakao.js';
-import {idOf, loadSaved, storeSaved} from './places.js';
+import {findSaved, franchiseOf, latLng, loadKakao, searchFranchise, searchPlaces} from './kakao.js';
+import {loadSaved, storeSaved} from './saved.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
+import SavedMissing from './SavedMissing.jsx';
 import FranchiseBar from './FranchiseBar.jsx';
 import {ALL_REGIONS, regionName} from './regions.js';
 
@@ -17,6 +18,9 @@ export default function App() {
   const [found, setFound] = useState({list: [], more: null});
   const [status, setStatus] = useState({text: '카카오맵을 불러오는 중…'});
   const [saved, setSaved] = useState(loadSaved);
+  // 저장한 장소의 정보. 이번 방문 동안 화면에 보여 줄 때만 쓰고 저장하지 않는다. null은 찾지 못한 장소다.
+  const [known, setKnown] = useState(() => Object.fromEntries(saved.filter(s => s.p).map(s => [s.id, s.p])));
+  const [savedBad, setSavedBad] = useState(false);
   const [tab, setTab] = useState('results');
   const [active, setActive] = useState(null);
   const [here, setHere] = useState(null);
@@ -50,6 +54,26 @@ export default function App() {
     }).catch(() => off || setStatus({text: '카카오맵을 불러오지 못했습니다. JavaScript 키, 등록한 도메인, 카카오맵 사용 설정을 확인해 주세요.', bad: true}));
     return () => { off = true; resize?.disconnect(); };
   }, []);
+
+  // 저장 목록을 열면 아직 정보가 없는 장소를 카카오에서 차례로 다시 찾는다.
+  useEffect(() => {
+    if (tab !== 'saved' || !map) return;
+    const groups = {}, all = {...known};
+    for (const s of saved) if (known[s.id] === undefined) (groups[s.q] ||= []).push(s.id);
+    if (!Object.keys(groups).length) return;
+    let off = false;
+    (async () => {
+      setSavedBad(false);
+      for (const [q, ids] of Object.entries(groups)) {
+        let r;
+        try { r = await findSaved(q, ids); } catch { if (!off) setSavedBad(true); return; }
+        if (off) return;
+        Object.assign(all, r); setKnown(k => ({...k, ...r}));
+      }
+      fit(saved.map(s => all[s.id]).filter(Boolean));
+    })();
+    return () => { off = true; };
+  }, [tab, map, saved]);
 
   async function search(text, inView = false, m = map) {
     const q = text.trim();
@@ -102,8 +126,9 @@ export default function App() {
   function select(p) { setActive(p); goTo(p, 3); }
 
   function show(next) {
+    if (next === 'saved' && savedBad) { setSavedBad(false); setSaved([...saved]); }
     setTab(next); setActive(null);
-    fit(next === 'saved' ? saved : found.list);
+    fit(next === 'saved' ? saved.map(s => known[s.id]).filter(Boolean) : found.list);
   }
 
   function fit(ps) {
@@ -114,9 +139,16 @@ export default function App() {
     quiet(); map.setBounds(b);
   }
 
-  function toggle(p) {
-    const id = idOf(p), next = saved.some(s => idOf(s) === id) ? saved.filter(s => idOf(s) !== id) : [...saved, p];
-    setSaved(next); storeSaved(next);
+  function update(next) { setSaved(next); storeSaved(next); }
+  const remove = id => update(saved.filter(s => s.id !== id));
+  function toggle(p, id = p.id) {
+    if (saved.some(s => s.id === id)) return remove(id);
+    setKnown(k => ({...k, [id]: p}));
+    update([...saved, {id, q: p.q}]);
+  }
+  function rename(id, q) {
+    setKnown(({[id]: _, ...rest}) => rest);
+    update(saved.map(s => s.id === id ? {...s, q} : s));
   }
 
   function locate() {
@@ -131,9 +163,13 @@ export default function App() {
     }, e => fail(e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 찾지 못했습니다'), {timeout: 10000, enableHighAccuracy: true});
   }
 
-  const inSaved = tab === 'saved', list = inSaved ? saved : found.list, savedIds = new Set(saved.map(idOf));
+  const inSaved = tab === 'saved', savedIds = new Set(saved.map(s => s.id));
+  // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
+  const rows = inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}));
+  const waiting = saved.some(s => known[s.id] === undefined);
   const after = region && ALL_REGIONS[ALL_REGIONS.findIndex(r => r.sido === region.sido && r.gu === region.gu) + 1];
-  const message = !inSaved ? status : {text: saved.length ? '이 브라우저에 저장된 장소입니다.' : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
+  const message = !inSaved ? status : savedBad ? {text: '저장한 장소를 불러오지 못했습니다. 잠시 뒤 이 탭을 다시 열어 주세요.', bad: true}
+    : {text: saved.length ? (waiting ? '저장한 장소를 불러오는 중…' : '이 브라우저에 저장한 장소입니다.') : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
 
   return (
     <>
@@ -155,9 +191,9 @@ export default function App() {
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
         {!inSaved && brand && <FranchiseBar brand={brand} region={region} onPick={showRegion} />}
         <ul id="list">
-          {list.map((p, i) => (
-            <PlaceItem key={idOf(p) + (inSaved ? '' : i)} p={p} no={i + 1} active={p === active} saved={savedIds.has(idOf(p))} inSaved={inSaved} here={here} onSelect={() => select(p)} onToggle={() => toggle(p)} />
-          ))}
+          {rows.map(({p, s}, i) => p
+            ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} />
+            : <SavedMissing key={s.id} s={s} no={i + 1} loading={p === undefined} bad={savedBad} onRename={q => rename(s.id, q)} onRemove={() => remove(s.id)} />)}
         </ul>
         {!inSaved && found.more && <button id="more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
         {!inSaved && after && <button id="next" type="button" onClick={() => showRegion(after)}>다음 지역: {regionName(after)}</button>}
@@ -167,13 +203,13 @@ export default function App() {
         {moved && query && !inSaved && <button id="area" className="tool" type="button" onClick={() => search(input || query, true)}>이 지역에서 다시 검색</button>}
         <button id="me" className="tool" type="button" disabled={me.busy} onClick={locate}>{me.text}</button>
       </main>
-      {map && list.map((p, i) => (
-        <Overlay key={idOf(p) + i} map={map} lat={p.lat} lng={p.lng} x={0} y={1} z={p === active ? 1000 : 100 - i}>
+      {map && rows.map(({p}, i) => p && (
+        <Overlay key={p.id + i} map={map} lat={p.lat} lng={p.lng} x={0} y={1} z={p === active ? 1000 : 100 - i}>
           <button type="button" className={p === active ? 'pin on' : 'pin'} title={p.name} onClick={() => select(p)}>{i + 1}</button>
         </Overlay>
       ))}
-      {map && active && list.includes(active) && (
-        <Overlay key={'pop' + idOf(active)} map={map} lat={active.lat} lng={active.lng} y={1} z={2000}>
+      {map && active && rows.some(r => r.p === active) && (
+        <Overlay key={'pop' + active.id} map={map} lat={active.lat} lng={active.lng} y={1} z={2000}>
           <div className="pop"><b>{active.name}</b><br />{active.addr}</div>
         </Overlay>
       )}

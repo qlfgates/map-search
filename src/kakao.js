@@ -19,7 +19,8 @@ const call = start => new Promise((ok, no) => {
   const t = setTimeout(() => no(Error('timeout')), 9000), S = window.kakao.maps.services.Status;
   start((data, status, pages) => {
     clearTimeout(t);
-    if (status === S.ERROR) return no(Error('kakao'));
+    // 실패하면 문서와 달리 첫 번째 인자로 'ERROR'가 오고 status는 비어 있다.
+    if (status !== S.OK && status !== S.ZERO_RESULT) return no(Error('kakao'));
     ok({data: status === S.OK ? data : [], more: status === S.OK && !!pages?.hasNextPage});
   });
 });
@@ -28,15 +29,15 @@ async function places(q, bounds, page = 1) {
   const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds})}));
   return {
     more: more ? () => places(q, bounds, page + 1) : null,
-    list: data.map(d => ({name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+    list: data.map(d => ({id: d.id, q, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
   };
 }
 
 async function addresses(q) {
   const {data} = await call(cb => new window.kakao.maps.services.Geocoder().addressSearch(q, cb));
-  return {more: null, list: data.map(a => {
+  return {more: null, list: data.map((a, i) => {
     const road = a.road_address?.address_name, old = a.address?.address_name;
-    return {name: road || a.address_name, addr: road && old !== road ? old || '' : '', lat: +a.y, lng: +a.x, kr: true};
+    return {id: `addr:${i}:${q}`, q, name: road || a.address_name, addr: road && old !== road ? old || '' : '', lat: +a.y, lng: +a.x, kr: true};
   })};
 }
 
@@ -53,6 +54,23 @@ export async function searchPlaces(q, bounds) {
   }
   if (error) throw error;
   return {list: [], more: null};
+}
+
+// 저장한 장소들을 같은 검색어로 다시 찾는다. 결과: {id: 장소 또는 null}
+export async function findSaved(q, ids) {
+  const out = Object.fromEntries(ids.map(id => [id, null]));
+  if (!q) return out;
+  const addrs = ids.filter(id => id.startsWith('addr:')), wanted = new Set(ids.filter(id => !id.startsWith('addr:')));
+  if (addrs.length) {
+    const {list} = await addresses(q);
+    for (const id of addrs) if (list[+id.split(':')[1]]) out[id] = {...list[+id.split(':')[1]], id};
+  }
+  let r = wanted.size ? await places(q) : null;
+  while (r) {
+    for (const p of r.list) if (wanted.delete(p.id)) out[p.id] = p;
+    r = wanted.size && r.more ? await r.more() : null;
+  }
+  return out;
 }
 
 const norm = t => (t || '').toLowerCase().replace(/[\s&·.,'-]/g, '');
