@@ -73,9 +73,15 @@ export async function sortByDistance(q, r, at, anywhere) {
     const near = await places(q, {at, near: true});
     if (near.list.length) return near;
   }
+  r = await allPages(r);
+  return {...r, list: byDistance(r.list, at)};
+}
+
+// 남은 쪽을 모두 받아 하나로 합친다(카카오 한도인 45곳까지).
+export async function allPages(r) {
   const list = [...r.list];
   while (r.more) { r = await r.more(); list.push(...r.list); }
-  return {...r, list: byDistance(list, at)};
+  return {...r, list};
 }
 
 // 저장한 장소들을 같은 검색어로 다시 찾는다. 결과: {id: 장소 또는 null}
@@ -112,6 +118,12 @@ export function franchiseOf(q, list) {
   if (!brand || n < 3 || n < list.length * 0.5) return '';
   if (norm(brand).includes(norm(q))) return q;
   return norm(q).includes(norm(brand)) ? brand : '';
+}
+
+// 지역을 좁힌 결과로 프랜차이즈인지 알아본다. 매장이 두세 곳뿐이라 애매하면 전국 결과로 한 번 더 확인한다.
+export async function franchiseIn(q, list) {
+  const b = norm(q), maybe = list.some(p => p.kind?.startsWith('음식점 > ') && norm(lastKind(p)).includes(b));
+  return franchiseOf(q, list) || (maybe ? franchiseOf(q, (await places(q)).list) : '');
 }
 
 // 한 지역의 프랜차이즈 매장을 찾는다. first는 이미 받아 둔 첫 쪽이다.

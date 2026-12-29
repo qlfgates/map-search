@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {RESULT_LEVEL, START} from './config.js';
 import {byDistance} from './distance.js';
-import {findSaved, franchiseOf, isNamed, latLng, loadKakao, searchFranchise, searchPlaces, sortByDistance} from './kakao.js';
+import {allPages, findSaved, franchiseIn, franchiseOf, isNamed, latLng, loadKakao, searchFranchise, searchPlaces, sortByDistance} from './kakao.js';
 import HistoryList from './HistoryList.jsx';
 import {addHistory, addSeen, clearHistory, historyKey, loadHistory, removeHistory} from './history.js';
 import {currentPosition} from './position.js';
@@ -13,6 +13,10 @@ import RegionPicker from './RegionPicker.jsx';
 import {isAmbiguous, nextRegion, parseRegion, pickable, regionName} from './regions.js';
 
 const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more || r.capped ? ' 이상' : ''}`;
+// '교촌치킨, 자담치킨'처럼 쉼표로 나눈 검색어들. 한꺼번에 너무 많이 호출하지 않도록 5개까지만 찾는다.
+const MAX_TERMS = 5;
+const splitTerms = text => [...new Set(text.split(/[,，、]/).map(t => t.trim()).filter(Boolean))];
+
 // 주소창의 #검색어&r=지역
 const readHash = () => { try { return location.hash.slice(1).split('&r=').map(decodeURIComponent); } catch { return []; } };
 const writeHash = (q, area) => history.replaceState(null, '', '#' + encodeURIComponent(q) + (area ? '&r=' + encodeURIComponent(area) : ''));
@@ -105,7 +109,8 @@ export default function App() {
   // 위치를 알면 결과를 가까운 순서로 정렬한다. 지역을 고르지 않았으면 내 위치 둘레에서 찾는다.
   // where: 찾을 지역. 예전 공유 주소에는 '정자동'처럼 선택 상자에 없는 이름도 있다. inView: 고른 지역 대신 지금 보이는 지도 안에서 찾는다.
   async function search(text, {where = '', inView = false, m = map, ask = true} = {}) {
-    let q = text.trim(), place = inView ? '' : where.trim();
+    const all = splitTerms(text), terms = all.slice(0, MAX_TERMS);
+    let q = terms.join(', '), place = inView ? '' : where.trim();
     if (!m) return;
     if (!q && !place) { inputBox.current.focus(); return; }
     setInput(q);
@@ -128,9 +133,10 @@ export default function App() {
       if (mine !== run.current) return;
     }
     const anywhere = !place && !inView;
+    if (terms.length > 1) return searchMany(terms, {q, place, bounds, at, anywhere, inView, m, mine, cut: all.length > MAX_TERMS});
     try {
       r = await searchPlaces(full, {bounds, at: anywhere ? at : null});
-      if (!inView) chain = franchiseOf(q, r.list);
+      if (!inView) chain = place ? await franchiseIn(q, r.list) : franchiseOf(q, r.list);
       if (chain && place && mine === run.current) stores = await searchFranchise(chain, place, r);
       if (at && !stores?.list.length && mine === run.current) r = await sortByDistance(q, r, at, anywhere);
     } catch { r = null; }
@@ -153,6 +159,43 @@ export default function App() {
       setActive(main); goTo(main, RESULT_LEVEL, m);
     }
   }
+
+  // 쉼표로 나눈 검색어를 하나씩 찾아 한 목록으로 합친다. 지역을 골랐으면 프랜차이즈는 그 지역 매장만 넣는다.
+  async function searchMany(terms, {q, place, bounds, at, anywhere, inView, m, mine, cut}) {
+    const parts = [], list = [];
+    let failed = 0, chains = 0;
+    for (const term of terms) {
+      setStatus({text: `‘${term}’ 검색 중… (${parts.length + 1}/${terms.length})`});
+      try {
+        const full = place ? place + ' ' + term : term;
+        let r = await searchPlaces(full, {bounds, at: anywhere ? at : null}), more;
+        const chain = place && r.list.length ? await franchiseIn(term, r.list) : '';
+        if (chain) {
+          chains++;
+          r = await searchFranchise(chain, place, r.page ? r : null);
+          more = r.full;
+        } else {
+          r = await allPages(at ? await sortByDistance(term, r, at, anywhere) : r);
+          more = r.capped;
+        }
+        list.push(...r.list.filter(p => !list.some(x => x.id === p.id)));
+        parts.push(`‘${term}’ ${r.list.length ? r.list.length + '곳' + (more ? ' 이상' : '') : '없음'}`);
+      } catch (e) { console.warn(e); failed++; parts.push(`‘${term}’ 연결 실패`); }
+      if (mine !== run.current) return;
+    }
+    if (failed === terms.length) return setStatus({text: '카카오 검색에 연결하지 못했습니다. 잠시 뒤 다시 검색해 주세요.', bad: true});
+    const known = place ? parseRegion(place) : null, sorted = byDistance(list, at);
+    if (!inView) { writeHash(q, place); if (list.length) record(q, place); }
+    if (chains) setRegion(known);
+    setFound({list: sorted, more: null});
+    setStatus({text: (place ? (known ? regionName(known) : place) + ' ' : '') + parts.join(', ') + (!list.length ? '' : at ? ' · 가까운 순' : anywhere ? ' (위치 권한 허용시 거리순)' : '') + (cut ? ` · 한 번에 ${MAX_TERMS}개까지 검색합니다.` : '')});
+    if (!list.length || inView) return;
+    if (place) return fit(sorted, m);
+    setActive(sorted[0]); goTo(sorted[0], RESULT_LEVEL, m);
+  }
+
+  // '다음 지역' 버튼. 검색어가 여러 개면 모두 다시 찾는다.
+  const goRegion = next => brand ? showRegion(next) : search(query, {where: regionName(next)});
 
   // 선택 상자에서 지역을 골랐을 때. 검색어가 있으면 바로 찾고, 없으면 검색어를 기다린다.
   function pickRegion(next) {
@@ -274,7 +317,7 @@ export default function App() {
         </ul>
         {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(clearHistory())}>검색 기록 전체 삭제</button>}
         {inResults && found.more && <button id="more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
-        {inResults && after && <button id="next" type="button" onClick={() => showRegion(after)}>다음 지역: {regionName(after)}</button>}
+        {inResults && after && <button id="next" type="button" onClick={() => goRegion(after)}>다음 지역: {regionName(after)}</button>}
       </aside>
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
