@@ -16,7 +16,7 @@
 | `src/Overlay.jsx` | 지도 위의 핀과 말풍선 |
 | `src/kakao.js` | 카카오맵 불러오기와 검색, 프랜차이즈 판별 |
 | `src/RegionPicker.jsx` | 검색칸 아래의 시·도, 시·군·구 선택 상자 |
-| `src/regions.js` | 전국 시·도와 시·군·구 이름, '지역' 칸에 적은 글 해석 |
+| `src/regions.js` | 전국 시·도와 시·군·구 이름, 공유 주소의 지역 이름 해석 |
 | `src/position.js` | 검색에 쓸 현재 위치 |
 | `src/saved.js` | 저장한 장소 목록 |
 | `src/SavedMissing.jsx` | 다시 찾지 못한 저장 장소 |

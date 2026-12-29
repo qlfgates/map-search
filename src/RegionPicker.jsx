@@ -1,10 +1,10 @@
-import {REGIONS, findRegion, regionName} from './regions.js';
+import {REGIONS, findRegion, findSido, regionName} from './regions.js';
 
-// 검색칸 아래의 지역 선택 상자. 따로 상태를 갖지 않고 '지역' 칸의 글(area)을 따라간다.
-// 시·도만 고르면 지역 칸만 채우고(onArea), 시·군·구까지 정해지면 바로 찾는다(onPick).
+// 검색칸 아래의 지역 선택 상자. 따로 상태를 갖지 않고 고른 지역 이름(area)을 따라간다.
+// 시·도만 고르면 기억만 하고(onArea), 시·군·구까지 정해지면 바로 찾는다(onPick).
 export default function RegionPicker({area, onArea, onPick}) {
   const region = findRegion(area);
-  const sido = region?.sido || REGIONS.find(r => regionName({sido: r.name, gu: ''}) === area.trim())?.name || '';
+  const sido = region?.sido || findSido(area);
   const gus = REGIONS.find(r => r.name === sido)?.gu || [];
   const pick = (name, gu) => {
     if (!name) return onArea('');

@@ -7,7 +7,7 @@ import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import SavedMissing from './SavedMissing.jsx';
 import RegionPicker from './RegionPicker.jsx';
-import {ALL_REGIONS, findRegion, isAmbiguous, regionName} from './regions.js';
+import {ALL_REGIONS, findRegion, isAmbiguous, pickable, regionName} from './regions.js';
 
 const summary = (q, r) => `‘${q}’ 검색 결과 ${r.list.length}곳${r.more ? ' 이상' : ''}`;
 // 주소창의 #검색어&r=지역
@@ -18,7 +18,7 @@ const storeCount = (name, brand, r) => `${name} ‘${brand}’ 매장 ${r.list.l
 export default function App() {
   const [map, setMap] = useState(null);
   const [input, setInput] = useState('');
-  const [area, setArea] = useState('');           // '지역' 칸에 적은 글
+  const [area, setArea] = useState('');           // 선택 상자에서 고른 지역
   const [query, setQuery] = useState('');
   const [found, setFound] = useState({list: [], more: null});
   const [status, setStatus] = useState({text: '카카오맵을 불러오는 중…'});
@@ -81,14 +81,14 @@ export default function App() {
     return () => { off = true; };
   }, [tab, map, saved]);
 
-  // 지역 칸이 비어 있으면 내 위치에서 가까운 곳을 우선한다.
-  // where: 지역 칸의 글. inView: 지역 칸 대신 지금 보이는 지도 안에서 찾는다.
+  // 지역을 고르지 않았으면 내 위치에서 가까운 곳을 우선한다.
+  // where: 찾을 지역. 예전 공유 주소에는 '정자동'처럼 선택 상자에 없는 이름도 있다. inView: 고른 지역 대신 지금 보이는 지도 안에서 찾는다.
   async function search(text, {where = '', inView = false, m = map, ask = true} = {}) {
     let q = text.trim(), place = inView ? '' : where.trim();
     if (!m) return;
     if (!q && !place) { inputBox.current.focus(); return; }
     setInput(q);
-    if (!inView) setArea(place);
+    if (!inView) setArea(pickable(place));
     if (!q) { q = place; place = ''; }    // 지역만 적으면 그 지역을 찾는다.
     const mine = ++run.current, bounds = inView ? m.getBounds() : null, full = place ? place + ' ' + q : q;
     setQuery(q); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false); setRegion(null);
@@ -218,11 +218,6 @@ export default function App() {
           <input id="q" ref={inputBox} type="search" value={input} onChange={e => setInput(e.target.value)} placeholder="장소 이름 또는 주소" aria-label="장소 이름 또는 주소" autoComplete="off" maxLength={200} />
           <button id="go">검색</button>
           </div>
-          <div className="field">
-            <label htmlFor="where">지역</label>
-            <input id="where" type="search" value={area} onChange={e => setArea(e.target.value)} list="regions" placeholder="예: 강남구, 분당, 제주시" autoComplete="off" maxLength={50} />
-          </div>
-          <datalist id="regions">{ALL_REGIONS.map(r => <option key={regionName(r)} value={regionName(r)} />)}</datalist>
           <RegionPicker area={area} onArea={setArea} onPick={pickRegion} />
         </form>
       </header>

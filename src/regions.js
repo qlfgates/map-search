@@ -48,3 +48,12 @@ export function findRegion(text) {
 
 // '중구'처럼 여러 시·도에 있는 이름인지 본다.
 export const isAmbiguous = text => new Set(ALL_REGIONS.filter(r => inRegion(text, regionName(r))).map(r => r.sido)).size > 1;
+
+// 시·도 이름만 적었으면 그 시·도를 돌려준다.
+export const findSido = text => REGIONS.find(r => regionName({sido: r.name, gu: ''}) === text.trim())?.name || '';
+
+// 선택 상자로 나타낼 수 있는 지역 이름이면 그 이름을, 아니면 빈 글을 돌려준다.
+export function pickable(text) {
+  const r = findRegion(text);
+  return r ? regionName(r) : findSido(text);
+}

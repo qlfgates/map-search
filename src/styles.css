@@ -10,8 +10,6 @@ header{background:var(--blue);color:#fff;padding:20px}
 h1{margin:0 0 14px;font-size:26px;line-height:1.15;font-weight:800}
 #form{display:grid;gap:8px}
 .field{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:8px;overflow:hidden}
-.field label{padding-left:14px;font-weight:700;color:var(--blue);white-space:nowrap}
-#where{flex:1;border:0;padding:0 14px;height:44px;background:none;outline:0}
 .field:focus-within{outline:3px solid #ffb400}
 #q{flex:1;border:0;padding:0 14px;height:50px;background:none;color:var(--ink);outline:0}
 #go{border:0;background:var(--deep);color:#fff;font-weight:700;padding:0 20px;margin:4px;height:42px;border-radius:6px}
