@@ -37,7 +37,6 @@ export default function App() {
   const [past, setPast] = useState([]);           // 검색 기록
   const [pastBad, setPastBad] = useState(false);
   const [pastKey, setPastKey] = useState('');     // 지금 보고 있는 결과의 검색 기록
-  const [onlyT, setOnlyT] = useState(false);      // T존재 매장만 보기
   const [tab, setTab] = useState('results');
   const [active, setActive] = useState(null);
   const [here, setHere] = useState(null);
@@ -284,8 +283,7 @@ export default function App() {
   const inSaved = tab === 'saved', inPast = tab === 'past', inResults = tab === 'results';
   const seenIds = new Set(past.find(h => h.key === pastKey)?.places), savedIds = new Set(saved.map(s => s.id));
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
-  const all = (inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}))).map(r => ({...r, t: r.p && tabletOf(r.p)}));
-  const withT = all.filter(r => r.t), rows = onlyT ? withT : all;
+  const rows = (inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}))).map(r => ({...r, t: r.p && tabletOf(r.p)}));
   const waiting = saved.some(s => known[s.id] === undefined);
   const after = region && nextRegion(region);
   const message = inPast ? {text: pastBad ? '이 브라우저에서는 검색 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.' : past.length ? '누르면 같은 조건으로 다시 검색합니다. 기록은 이 브라우저에만 남습니다.' : '아직 검색 기록이 없습니다.', bad: pastBad}
@@ -312,10 +310,7 @@ export default function App() {
           <button id="tabS" type="button" aria-pressed={inSaved} onClick={() => show('saved')}>저장한 장소{saved.length ? ` ${saved.length}` : ''}</button>
           <button id="tabP" type="button" aria-pressed={inPast} onClick={() => show('past')}>최근 검색</button>
         </nav>
-        <div id="info">
-          <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
-          {!inPast && (withT.length > 0 || onlyT) && <button id="onlyT" type="button" aria-pressed={onlyT} onClick={() => setOnlyT(!onlyT)}>T존재만 {withT.length}</button>}
-        </div>
+        <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
         <ul id="list">
           {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
             ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} tablet={t} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
