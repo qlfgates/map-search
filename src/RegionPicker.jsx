@@ -14,8 +14,7 @@ export default function RegionPicker({area, onArea, onPick}) {
   };
   const options = list => list.map(x => <option key={x} value={x}>{x}</option>);
   return (
-    <div id="brand" role="group" aria-labelledby="brandT">
-      <b id="brandT">전국 매장, 지역별로 보기</b>
+    <div id="brand" role="group" aria-label="지역 선택">
       <div>
         <select id="sido" aria-label="시·도" value={sido} onChange={e => pick(e.target.value, '')}>
           <option value="">시·도</option>
