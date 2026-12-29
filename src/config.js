@@ -14,7 +14,7 @@ export const FIREBASE = {
   appId: '1:1031399447049:web:3c995810b04a5232b176d8',
 };
 // 로그인: 'on'이면 허용한 계정으로 로그인해야 쓸 수 있다. 'preview'면 주소 끝에 ?login을 붙였을 때만, 'off'면 쓰지 않는다.
-const LOGIN = 'preview';
+const LOGIN = 'on';
 const asked = new URLSearchParams(location.search).has('login');
 export const PREVIEW = LOGIN === 'preview';
 export const USE_LOGIN = LOGIN === 'on' || (PREVIEW && asked) || import.meta.env.MODE === 'emulator';
