@@ -19,6 +19,8 @@
 | `src/dongs.js` | 시·군·구별 법정동·읍·면 이름(출처: 행정안전부) |
 | `src/regions.js` | 전국 시·도와 시·군·구 이름, 공유 주소의 지역 이름 해석 |
 | `src/position.js` | 검색에 쓸 현재 위치 |
+| `src/history.js` | 검색 기록 DB |
+| `src/HistoryList.jsx` | '최근 검색' 목록 |
 | `src/saved.js` | 저장한 장소 목록 |
 | `src/SavedMissing.jsx` | 다시 찾지 못한 저장 장소 |
 | `src/distance.js` | 거리 계산 |
@@ -31,6 +33,8 @@
 저장소의 **Settings → Pages → Source**가 `GitHub Actions`여야 합니다. 빌드 절차는 `.github/workflows/deploy.yml`에 있습니다.
 
 ## 카카오 정책
+
+최근 검색은 브라우저의 IndexedDB(`map-search` DB)에 검색어, 지역, 검색한 시간, 눌러 본 장소 ID만 최대 500개 남깁니다. 결과 값은 넣지 않습니다.
 
 카카오 검색 결과(이름, 주소, 좌표 등)는 기기나 서버에 저장하지 않습니다. 저장한 장소는 장소 ID, 사용자가 입력한 검색어, 저장할 때 사용자의 대략적인 위치(약 1km 단위)만 남기고, 목록을 열 때 다시 검색합니다.
 
