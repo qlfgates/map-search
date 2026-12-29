@@ -43,7 +43,7 @@ export default function Gate() {
   }, [again]);
 
   const retry = () => { setSent(''); setAgain(again + 1); };
-  const resend = () => sendEmailVerification(step.user, {url: location.origin + location.pathname}).then(() => setSent('확인 메일을 다시 보냈습니다.'), () => setSent('메일을 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.'));
+  const resend = () => sendEmailVerification(step.user, {url: location.origin + location.pathname + location.search}).then(() => setSent('확인 메일을 다시 보냈습니다.'), () => setSent('메일을 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.'));
 
   if (step.name === 'ok') return <App key={step.user.uid} cloud={step.store} account={{email: step.user.email, logout}} />;
   if (step.name === 'login') return <Login />;

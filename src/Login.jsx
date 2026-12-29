@@ -18,7 +18,7 @@ const ERRORS = {
   'auth/unauthorized-domain': 'Firebase의 승인된 도메인에 이 사이트 주소를 추가해야 합니다.',
 };
 const CLOSED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
-const back = () => ({url: location.origin + location.pathname});    // 메일의 링크를 누른 뒤 돌아올 주소
+const back = () => ({url: location.origin + location.pathname + location.search});    // 메일의 링크를 누른 뒤 돌아올 주소
 
 export default function Login() {
   const [joining, setJoining] = useState(false);

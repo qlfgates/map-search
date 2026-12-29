@@ -2,6 +2,7 @@
 //   saved: {장소 ID: {q, at?, near?, p?, time}},  history: {지역|검색어: {q, region, time, places}}
 // 카카오 정책상 이름, 주소, 좌표 같은 검색 결과 값은 넣지 않는다(saved.js, history.js와 같다).
 import {deleteField, doc, onSnapshot, setDoc} from 'firebase/firestore';
+import {PREVIEW} from './config.js';
 import {db} from './firebase.js';
 import {MAX, clearHistory as clearLocalHistory, historyKey, loadHistory as loadLocalHistory} from './history.js';
 import {loadSaved as loadLocalSaved, storeSaved as storeLocalSaved} from './saved.js';
@@ -51,6 +52,7 @@ export function openCloud(uid, onError) {
     if (places.length) patch.saved = Object.fromEntries(places.map((s, i) => [s.id, entry(s, Date.now() + i)]));
     if (hist.length) patch.history = Object.fromEntries(hist.map(h => [h.key, strip(h)]));
     if (Object.keys(patch).length) await write(patch);
+    if (PREVIEW && import.meta.env.MODE !== 'emulator') return;    // 시험하는 동안은 로그인 없는 화면에서도 계속 쓰도록 복사만 한다.
     if (list.length) storeLocalSaved([]);
     if (old.length) await clearLocalHistory();
   }

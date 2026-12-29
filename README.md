@@ -39,7 +39,7 @@
 
 ## 로그인
 
-`src/config.js`의 `FIREBASE`가 `null`이면 로그인 없이 쓰고, 설정값을 넣으면 허용한 계정으로 로그인해야 쓸 수 있습니다. 저장한 장소와 검색 기록은 이때 계정(Firestore의 `users/{uid}`)에 남습니다. 넣기 전에 Firebase 콘솔에서 `firestore.rules`를 게시해야 합니다.
+`src/config.js`의 `LOGIN`이 `'on'`이면 허용한 계정으로 로그인해야 쓸 수 있고, `'preview'`면 주소 끝에 `?login`을 붙였을 때만 로그인 화면이 나오며, `'off'`면 로그인을 쓰지 않습니다. 저장한 장소와 검색 기록은 로그인하면 계정(Firestore의 `users/{uid}`)에 남습니다. 켜기 전에 Firebase 콘솔에서 `firestore.rules`를 게시해야 합니다.
 
 - 사용자 허용: Firestore의 `allowed` 컬렉션에 이메일(소문자)을 문서 ID로 추가합니다. 지우면 허용이 취소됩니다.
 - 사이트 코드는 공개되어 있어 로그인 화면은 검색 화면을 가리는 역할만 합니다. 계정 데이터는 규칙이 지킵니다.
