@@ -27,15 +27,32 @@ const call = start => new Promise((ok, no) => {
   });
 });
 
+// 주차장, 입구처럼 찾는 곳에 딸린 시설은 결과에서 뺀다. [시설 판별, 그 시설을 직접 찾는 검색어]
+// '건대입구' 같은 동네 이름은 입구를 찾는 검색으로 보지 않는다.
+// '스타벅스 서울대입구역점' 같은 가게가 빠지지 않도록 이름보다 카카오 분류를 기준으로 한다.
+const EXTRAS = [
+  [p => / > 주차장( > |$)/.test(p.kind) || /주차장\s?요금소\s?\d*$/.test(p.name), /주차|파킹|parking/i],
+  [p => / > 입출구$/.test(p.kind), /((?<!대)입구|출구|입출구|[정후동서남북]문|게이트|gate|출국장|입국장|출발층|도착층)\s*\d*$/i],
+  [p => / > 화장실$/.test(p.kind), /화장실/],
+  [p => / > 매표소$/.test(p.kind), /매표/],
+  [p => / > 교통시설$/.test(p.kind) && /승강장\s?\d*$/.test(p.name), /승강장|택시/],
+  [p => /물품\s?보관함\s?\d*$/.test(p.name), /보관|락커/],
+];
+const isExtra = (p, q) => !isNamed(p, q) && EXTRAS.some(([is, wanted]) => is(p) && !wanted.test(q));
+
 // at을 주면 그 위치에서 가까운 곳을 먼저 준다. 멀어도 이름이 잘 맞는 유명한 곳은 그대로 나온다.
-// near도 주면 이름이 맞는 정도와 상관없이 가까운 순서로만 준다.
-async function places(q, {bounds, at, near} = {}, page = 1) {
+// near도 주면 이름이 맞는 정도와 상관없이 가까운 순서로만 준다. all이면 딸린 시설도 빼지 않는다.
+async function places(q, {bounds, at, near, all} = {}, page = 1) {
   const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds}), ...(at && {location: latLng(at)}), ...(near && {sort: window.kakao.maps.services.SortBy.DISTANCE})}));
+  const list = data.map(d => ({id: d.id, q, at, near, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true}))
+    .filter(p => all || !isExtra(p, q));
+  const next = more ? () => places(q, {bounds, at, near, all}, page + 1) : null;
+  if (!list.length && next) return next();    // 한 쪽이 모두 빠졌으면 다음 쪽을 준다.
   return {
     page,
     capped: page === 3 && data.length === 15,    // 카카오가 주는 45곳을 모두 채웠다.
-    more: more ? () => places(q, {bounds, at, near}, page + 1) : null,
-    list: data.map(d => ({id: d.id, q, at, near, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+    more: next,
+    list,
   };
 }
 
@@ -93,7 +110,7 @@ export async function findSaved(q, at, near, ids) {
     const {list} = await addresses(q);
     for (const id of addrs) if (list[+id.split(':')[1]]) out[id] = {...list[+id.split(':')[1]], id};
   }
-  for (const how of near ? [{at, near}, {at}] : [{at}]) {
+  for (const how of near ? [{at, near, all: true}, {at, all: true}] : [{at, all: true}]) {
     let r = wanted.size ? await places(q, how) : null;
     while (r) {
       for (const p of r.list) if (wanted.delete(p.id)) out[p.id] = p;
@@ -137,7 +154,7 @@ export async function searchFranchise(brand, region, first) {
     // 그 지역 매장이 먼저 나오고 이웃 지역이 뒤에 나온다. 이웃 지역만 있는 쪽부터는 더 부르지 않는다.
     if (!r.more || !r.list.some(here)) break;
     r = await r.more();
-    if (r.page === 3 && r.list.length === 15 && here(r.list.at(-1))) r.full = true;
+    if (r.capped && r.list.length && here(r.list.at(-1))) r.full = true;
   }
   return {list, full: !!r.full};
 }
