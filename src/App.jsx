@@ -6,6 +6,7 @@ import HistoryList from './HistoryList.jsx';
 import {addHistory, addSeen, clearHistory, historyKey, loadHistory, removeHistory} from './history.js';
 import {currentPosition} from './position.js';
 import {loadSaved, storeSaved} from './saved.js';
+import {loadNotes, pickNote, storeNotes, tabletOf} from './tablets.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
 import SavedMissing from './SavedMissing.jsx';
@@ -36,6 +37,9 @@ export default function App() {
   const [past, setPast] = useState([]);           // 검색 기록
   const [pastBad, setPastBad] = useState(false);
   const [pastKey, setPastKey] = useState('');     // 지금 보고 있는 결과의 검색 기록
+  const [notes, setNotes] = useState(loadNotes);  // 키오스크·테이블오더 기록
+  const [noteBad, setNoteBad] = useState(false);
+  const [onlyT, setOnlyT] = useState(false);      // T존재 매장만 보기
   const [tab, setTab] = useState('results');
   const [active, setActive] = useState(null);
   const [here, setHere] = useState(null);
@@ -267,6 +271,11 @@ export default function App() {
     update(saved.map(s => s.id === id ? {id, q} : s));
   }
 
+  function note(id, type) {
+    const {[id]: old, ...rest} = loadNotes(), value = pickNote(old, type), next = value ? {...rest, [id]: value} : rest;
+    setNotes(next); setNoteBad(!storeNotes(next));
+  }
+
   function locate() {
     if (!map) return;
     const fail = text => { setMe({text}); setTimeout(() => setMe({text: '내 위치'}), 3500); };
@@ -282,10 +291,12 @@ export default function App() {
   const inSaved = tab === 'saved', inPast = tab === 'past', inResults = tab === 'results';
   const seenIds = new Set(past.find(h => h.key === pastKey)?.places), savedIds = new Set(saved.map(s => s.id));
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
-  const rows = inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}));
+  const all = (inSaved ? saved.map(s => ({s, p: known[s.id]})) : found.list.map(p => ({p}))).map(r => ({...r, t: r.p && tabletOf(r.p, notes)}));
+  const withT = all.filter(r => r.t?.has), rows = onlyT ? withT : all;
   const waiting = saved.some(s => known[s.id] === undefined);
   const after = region && nextRegion(region);
-  const message = inPast ? {text: pastBad ? '이 브라우저에서는 검색 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.' : past.length ? '누르면 같은 조건으로 다시 검색합니다. 기록은 이 브라우저에만 남습니다.' : '아직 검색 기록이 없습니다.', bad: pastBad}
+  const message = noteBad ? {text: '이 브라우저에서는 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.', bad: true}
+    : inPast ? {text: pastBad ? '이 브라우저에서는 검색 기록을 저장할 수 없습니다. 시크릿 모드인지 확인해 주세요.' : past.length ? '누르면 같은 조건으로 다시 검색합니다. 기록은 이 브라우저에만 남습니다.' : '아직 검색 기록이 없습니다.', bad: pastBad}
     : !inSaved ? status : savedBad ? {text: '저장한 장소를 불러오지 못했습니다. 잠시 뒤 이 탭을 다시 열어 주세요.', bad: true}
     : {text: saved.length ? (waiting ? '저장한 장소를 불러오는 중…' : '이 브라우저에 저장한 장소입니다.') : '저장한 장소가 없습니다. 검색 결과에서 ‘저장’을 누르세요.'};
 
@@ -309,10 +320,13 @@ export default function App() {
           <button id="tabS" type="button" aria-pressed={inSaved} onClick={() => show('saved')}>저장한 장소{saved.length ? ` ${saved.length}` : ''}</button>
           <button id="tabP" type="button" aria-pressed={inPast} onClick={() => show('past')}>최근 검색</button>
         </nav>
-        <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
+        <div id="info">
+          <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
+          {!inPast && (withT.length > 0 || onlyT) && <button id="onlyT" type="button" aria-pressed={onlyT} onClick={() => setOnlyT(!onlyT)}>T존재만 {withT.length}</button>}
+        </div>
         <ul id="list">
-          {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(removeHistory(key))} /> : rows.map(({p, s}, i) => p
-            ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
+          {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
+            ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} note={notes[p.id]} tablet={t} onNote={type => note(p.id, type)} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
             : <SavedMissing key={s.id} s={s} no={i + 1} loading={p === undefined} bad={savedBad} onRename={q => rename(s.id, q)} onRemove={() => remove(s.id)} />)}
         </ul>
         {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(clearHistory())}>검색 기록 전체 삭제</button>}
@@ -331,7 +345,7 @@ export default function App() {
       ))}
       {map && active && rows.some(r => r.p === active) && (
         <Overlay key={'pop' + active.id} map={map} lat={active.lat} lng={active.lng} y={1} z={2000}>
-          <div className="pop"><b>{active.name}</b><br />{active.addr}</div>
+          <div className="pop"><b>{active.name}</b>{tabletOf(active, notes).has && <span className="t">T존재</span>}<br />{active.addr}</div>
         </Overlay>
       )}
       {map && here && <Overlay map={map} lat={here.lat} lng={here.lng}><div className="here" title="내 위치" /></Overlay>}
