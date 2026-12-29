@@ -328,7 +328,7 @@ export default function App({cloud, account}) {
         {inPast && past.length > 0 && <button id="wipe" type="button" onClick={() => window.confirm('검색 기록을 모두 지울까요?') && keep(store.clearHistory())}>검색 기록 전체 삭제</button>}
         {inResults && found.more && <button id="more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '결과 더 보기'}</button>}
         {inResults && after && <button id="next" type="button" onClick={() => goRegion(after)}>다음 지역: {regionName(after)}</button>}
-        {account && !(inResults && found.list.length) && <p id="account">{account.email} <button type="button" onClick={account.logout}>로그아웃</button></p>}
+        {account && !(inResults && found.list.length) && <p id="account">{account.name} <button type="button" onClick={account.logout}>로그아웃</button></p>}
       </aside>
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
