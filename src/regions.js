@@ -21,3 +21,30 @@ export const REGIONS = [
 // '전국 매장'에서 차례로 넘겨 볼 수 있는 모든 지역. 예: {sido: '서울', gu: '강남구'}
 export const ALL_REGIONS = REGIONS.flatMap(r => r.gu.length ? r.gu.map(gu => ({sido: r.name, gu})) : [{sido: r.name, gu: ''}]);
 export const regionName = r => [r.sido, r.gu].filter(Boolean).join(' ');
+
+// 줄여 쓰거나 예전 이름으로 적은 시·도를 카카오 주소의 첫머리에 맞춘다.
+const ALIAS = {
+  서울시: '서울', 서울특별시: '서울', 부산시: '부산', 부산광역시: '부산', 대구시: '대구', 대구광역시: '대구', 인천시: '인천', 인천광역시: '인천',
+  대전시: '대전', 대전광역시: '대전', 울산시: '울산', 울산광역시: '울산', 세종시: '세종', 경기도: '경기', 강원도: '강원', 제주도: '제주',
+  충청북도: '충북', 충청남도: '충남', 전라북도: '전북', 전북도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남', 광주광역시: '광주',
+};
+const words = text => text.trim().split(/\s+/).filter(Boolean).map(w => ALIAS[w] || w);
+
+// 광주와 전남은 주소가 '전남광주통합특별시'로 합쳐져 있어, 옛 광주의 5개 구인지로 나눈다.
+const UNITED = '전남광주통합특별시', GWANGJU = ['광산구', '남구', '동구', '북구', '서구'];
+function has(w, parts) {
+  if ((w === '광주' || w === '전남') && parts[0] === UNITED) return GWANGJU.includes(parts[1]) === (w === '광주');
+  return parts.some(a => a.startsWith(w));
+}
+
+// 적은 지역이 주소에 들어 있는지 본다. '강남', '서울 강남구', '정자동' 모두 된다.
+export const inRegion = (text, addr) => words(text).every(w => has(w, addr.split(' ')));
+
+// 적은 지역이 시·군·구 하나로 정해지면 그 지역을, 아니면 null을 돌려준다.
+export function findRegion(text) {
+  const hits = text.trim() ? ALL_REGIONS.filter(r => inRegion(text, regionName(r))) : [];
+  return hits.length === 1 ? hits[0] : null;
+}
+
+// '중구'처럼 여러 시·도에 있는 이름인지 본다.
+export const isAmbiguous = text => new Set(ALL_REGIONS.filter(r => inRegion(text, regionName(r))).map(r => r.sido)).size > 1;

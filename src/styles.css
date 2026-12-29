@@ -8,10 +8,13 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid #ffb400;outline-offset:2px}
 header{background:var(--blue);color:#fff;padding:20px}
 h1{margin:0 0 14px;font-size:26px;line-height:1.15;font-weight:800}
-form{display:flex;background:#fff;border-radius:8px;overflow:hidden}
-form:focus-within{outline:3px solid #ffb400}
+#form{display:grid;gap:8px}
+.field{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:8px;overflow:hidden}
+.field label{padding-left:14px;font-weight:700;color:var(--blue);white-space:nowrap}
+#where{flex:1;border:0;padding:0 14px;height:44px;background:none;outline:0}
+.field:focus-within{outline:3px solid #ffb400}
 #q{flex:1;border:0;padding:0 14px;height:50px;background:none;color:var(--ink);outline:0}
-#go{border:0;background:var(--deep);color:#fff;font-weight:700;padding:0 20px;margin:4px;border-radius:6px}
+#go{border:0;background:var(--deep);color:#fff;font-weight:700;padding:0 20px;margin:4px;height:42px;border-radius:6px}
 #chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #chips button{min-height:36px;border:1px solid #ffffff80;border-radius:18px;background:none;color:#fff;padding:0 13px;font-size:14px}
 #chips button:hover{background:#ffffff26}
@@ -34,8 +37,6 @@ nav button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-we
 .links a,.links button{min-height:40px;display:inline-flex;align-items:center;border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);padding:0 11px;font-size:14px;text-decoration:none}
 div.item{cursor:default}
 .links input{flex:1 1 150px;height:44px;padding:0 10px;border:1px solid var(--blue);border-radius:6px;font-size:16px}
-form.links{border-radius:0;overflow:visible;background:none}
-form.links:focus-within{outline:0}
 .links a:hover,.links button:hover{background:var(--blue);color:#fff}
 main{grid-area:1/2/3/3;position:relative;isolation:isolate}
 #map{position:absolute;inset:0;background:#dfe6ea;font:inherit}

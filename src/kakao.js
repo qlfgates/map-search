@@ -1,4 +1,5 @@
 import {KAKAO_KEY} from './config.js';
+import {inRegion} from './regions.js';
 
 let sdk;
 // 카카오맵 스크립트를 한 번만 불러온다.
@@ -28,8 +29,9 @@ const call = start => new Promise((ok, no) => {
 async function places(q, bounds, page = 1) {
   const {data, more} = await call(cb => new window.kakao.maps.services.Places().keywordSearch(q, cb, {page, ...(bounds && {bounds})}));
   return {
+    page,
     more: more ? () => places(q, bounds, page + 1) : null,
-    list: data.map(d => ({id: d.id, q, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
+    list: data.map(d => ({id: d.id, q, name: d.place_name, kind: d.category_name, addr: d.road_address_name || d.address_name, jibun: d.address_name, tel: d.phone, web: /^https?:\/\//.test(d.place_url) ? d.place_url : '', lat: +d.y, lng: +d.x, kr: true})),
   };
 }
 
@@ -90,17 +92,17 @@ export function franchiseOf(q, list) {
   return norm(q).includes(norm(brand)) ? brand : '';
 }
 
-// 한 지역의 프랜차이즈 매장을 찾는다. 카카오는 검색 하나에 45곳까지만 주므로, 넘칠 수 있으면 full이 true다.
-export async function searchFranchise(brand, region) {
-  const b = norm(brand), inRegion = p => p.addr.startsWith(region + ' ');
-  const list = [];
-  let r = await places(region + ' ' + brand), page;
+// 한 지역의 프랜차이즈 매장을 찾는다. first는 이미 받아 둔 첫 쪽이다.
+// 카카오는 검색 하나에 45곳까지만 주므로, 매장이 더 있을 수 있으면 full이 true다.
+export async function searchFranchise(brand, region, first) {
+  const b = norm(brand), here = p => inRegion(region, p.jibun), list = [];
+  let r = first || await places(region + ' ' + brand);
   for (;;) {
-    page = r.list;
-    list.push(...page.filter(p => inRegion(p) && p.kind?.startsWith('음식점') && (norm(p.name).includes(b) || norm(lastKind(p)).includes(b))));
+    list.push(...r.list.filter(p => here(p) && p.kind?.startsWith('음식점') && (norm(p.name).includes(b) || norm(lastKind(p)).includes(b))));
     // 그 지역 매장이 먼저 나오고 이웃 지역이 뒤에 나온다. 이웃 지역만 있는 쪽부터는 더 부르지 않는다.
-    if (!r.more || !page.some(inRegion)) break;
+    if (!r.more || !r.list.some(here)) break;
     r = await r.more();
+    if (r.page === 3 && r.list.length === 15 && here(r.list.at(-1))) r.full = true;
   }
-  return {list, full: page.length === 15 && !r.more && inRegion(page.at(-1))};
+  return {list, full: !!r.full};
 }
