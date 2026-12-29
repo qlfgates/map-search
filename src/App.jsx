@@ -10,6 +10,7 @@ import {MAX_TERMS, readHash, splitTerms, writeHash} from './terms.js';
 import {tabletOf} from './tablets.js';
 import Overlay from './Overlay.jsx';
 import PlaceItem from './PlaceItem.jsx';
+import PrintList from './PrintList.jsx';
 import SavedMissing from './SavedMissing.jsx';
 import RegionPicker from './RegionPicker.jsx';
 import MapSwitch from './MapSwitch.jsx';
@@ -27,6 +28,7 @@ export default function App({cloud, account, onSwitch}) {
   const [input, setInput] = useState('');
   const [area, setArea] = useState('');           // 선택 상자에서 고른 지역
   const [query, setQuery] = useState('');
+  const [place, setPlace] = useState('');         // 지금 보고 있는 결과의 지역
   const [found, setFound] = useState({list: [], more: null});
   const [status, setStatus] = useState({text: '카카오맵을 불러오는 중…'});
   const [saved, setSaved] = useState(() => cloud ? cloud.saved : loadSaved());
@@ -119,7 +121,7 @@ export default function App({cloud, account, onSwitch}) {
     if (!inView) setArea(pickable(place));
     if (!q) { q = place; place = ''; }    // 지역만 적으면 그 지역을 찾는다.
     const mine = ++run.current, bounds = inView ? m.getBounds() : null, full = place ? place + ' ' + q : q;
-    setQuery(q); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false); setRegion(null);
+    setQuery(q); setPlace(place); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false); setRegion(null);
     if (!inView) setBrand('');
     setPastKey('');
     setFound({list: [], more: null}); setStatus({text: `‘${full}’ 검색 중…`});
@@ -209,7 +211,7 @@ export default function App({cloud, account, onSwitch}) {
 
   async function showRegion(next) {
     const mine = ++run.current, name = regionName(next);
-    setInput(brand); setQuery(brand); setRegion(next); setArea(name); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false);
+    setInput(brand); setQuery(brand); setPlace(name); setRegion(next); setArea(name); setTab('results'); setActive(null); setMoved(false); setLoadingMore(false);
     setPastKey(''); setFound({list: [], more: null}); setStatus({text: `${name}의 ‘${brand}’ 매장을 찾는 중…`});
     let r;
     const at = await knownPosition();
@@ -284,6 +286,13 @@ export default function App({cloud, account, onSwitch}) {
     }, e => fail(e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 찾지 못했습니다'), {timeout: 10000, enableHighAccuracy: true});
   }
 
+  async function excel() {
+    try {
+      const {downloadExcel} = await import('./excel.js');
+      downloadExcel(found.list, {query, region: place, date: new Date().toLocaleDateString('sv-SE')});
+    } catch (e) { console.warn(e); window.alert('엑셀 파일을 만들지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.'); }
+  }
+
   const inSaved = tab === 'saved', inPast = tab === 'past', inResults = tab === 'results';
   const seenIds = new Set(past.find(h => h.key === pastKey)?.places), savedIds = new Set(saved.map(s => s.id));
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
@@ -315,6 +324,10 @@ export default function App({cloud, account, onSwitch}) {
           <button id="tabP" type="button" aria-pressed={inPast} onClick={() => show('past')}>최근 검색</button>
         </nav>
         <p id="msg" role="status" className={message.bad ? 'err' : ''}>{message.text}</p>
+        {inResults && found.list.length > 0 && <div id="out">
+          <button type="button" id="toPrint" onClick={() => window.print()}>인쇄</button>
+          <button type="button" id="toExcel" title="카카오맵 링크 목록을 엑셀 파일로 받습니다" onClick={excel}>엑셀(링크)</button>
+        </div>}
         <ul id="list">
           {inPast ? <HistoryList list={past} onPick={h => search(h.q, {where: h.region})} onRemove={key => keep(store.removeHistory(key))} /> : rows.map(({p, s, t}, i) => p
             ? <PlaceItem key={(s?.id || p.id) + (inSaved ? '' : i)} p={p} tablet={t} no={i + 1} active={p === active} saved={savedIds.has(s?.id || p.id)} inSaved={inSaved} seen={inResults && seenIds.has(p.id)} here={here} onSelect={() => select(p)} onToggle={() => toggle(p, s?.id)} onOpen={() => seen(p)} />
@@ -331,6 +344,7 @@ export default function App({cloud, account, onSwitch}) {
         <MapSwitch now="kakao" onSwitch={() => { writeHash(input.trim(), area); onSwitch(); }} />
         <button id="me" className="tool" type="button" disabled={me.busy} onClick={locate}>{me.text}</button>
       </main>
+      {inResults && found.list.length > 0 && <PrintList title={status.text} list={found.list} here={here} />}
       {map && rows.map(({p}, i) => p && (
         <Overlay key={p.id + i} map={map} lat={p.lat} lng={p.lng} x={0} y={1} z={p === active ? 1000 : 100 - i}>
           <button type="button" className={p === active ? 'pin on' : 'pin'} title={p.name} onClick={() => select(p)}>{i + 1}</button>
