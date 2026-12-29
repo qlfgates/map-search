@@ -1,21 +1,25 @@
 import {useEffect, useRef, useState} from 'react';
 import {distance} from './distance.js';
 
+// 상세 정보, 길찾기, 다른 지도, 주소 복사를 모은 펼침 목록
 function Links({p}) {
   const [copy, setCopy] = useState('주소 복사');
   const n = encodeURIComponent(p.name.replace(/[,/]/g, ' ')), pos = p.lat + ',' + p.lng;
-  const link = (href, text) => <a href={href} target="_blank" rel="noopener">{text}</a>;
+  const link = (href, text) => <li><a href={href} target="_blank" rel="noopener">{text}</a></li>;
   const onCopy = async () => {
     try { await navigator.clipboard.writeText(p.addr || p.name); setCopy('복사됨'); } catch { setCopy('복사 실패'); }
   };
   return (
-    <div className="links">
+    <details className="menu" onToggle={e => e.currentTarget.open && e.currentTarget.scrollIntoView({block: 'nearest'})}>
+      <summary>상세 정보 · 길찾기</summary>
+      <ul>
       {p.web && link(p.web, '상세 정보')}
       {p.kr && link(`https://map.kakao.com/link/to/${n},${pos}`, '카카오맵 길찾기')}
       {p.kr && link(`https://map.naver.com/p/search/${n}`, '네이버 지도')}
       {link(`https://www.google.com/maps/search/?api=1&query=${pos}`, '구글 지도')}
-      <button type="button" onClick={onCopy}>{copy}</button>
-    </div>
+      <li><button type="button" onClick={onCopy}>{copy}</button></li>
+      </ul>
+    </details>
   );
 }
 
