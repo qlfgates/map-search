@@ -1,5 +1,7 @@
-// 카카오맵과 구글맵을 바꾸는 버튼
+import Dropdown from './Dropdown.jsx';
+
+// 지도 왼쪽 아래의 지도 선택 목록. 처음에는 항상 카카오맵이다(Maps.jsx).
+const NAMES = {kakao: '카카오맵', google: '구글맵'};
 export default function MapSwitch({now, onSwitch}) {
-  const button = (id, name) => <button type="button" id={'to-' + id} aria-pressed={now === id} onClick={() => now !== id && onSwitch()}>{name}</button>;
-  return <div id="switch" role="group" aria-label="지도 바꾸기">{button('kakao', '카카오맵')}{button('google', '구글맵')}</div>;
+  return <Dropdown id="switch" label={NAMES[now]} hint={`지도 선택: 지금 ${NAMES[now]}`} items={Object.entries(NAMES).map(([id, text]) => ({id: 'to-' + id, text, on: id === now, run: () => { if (id !== now) onSwitch(); }}))} />;
 }
