@@ -30,6 +30,7 @@
 | `src/GoogleApp.jsx`, `src/GoogleOverlay.jsx`, `src/google.js` | 구글맵 화면과 검색 |
 | `src/terms.js` | 쉼표 검색어 나누기, 주소창의 검색어 |
 | `src/Dropdown.jsx`, `src/OutputMenu.jsx`, `src/PrintList.jsx`, `src/excel.js` | 검색 결과 인쇄, 엑셀(카카오맵 링크만. 정책상 이름과 주소는 넣을 수 없음) |
+| `src/stores.js`, `scripts/update-stores.mjs`, `.github/workflows/stores.yml` | 이름·주소 엑셀. 정부 상가 정보(소상공인시장진흥공단, 이용허락범위 제한 없음)를 분기마다 받아 쓴다. 저장소 Secrets에 `DATA_GO_KR_KEY`가 필요하다 |
 | `src/tablets.js` | 'T존재' 표시 |
 | `src/torder.js` | 티오더가 공개한 설치 매장의 대조용 값(`node scripts/update-torder.mjs`로 갱신) |
 | `src/distance.js` | 거리 계산과 거리순 정렬 |

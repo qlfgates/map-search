@@ -24,6 +24,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # stores.yml이 받아 둔 전국 상가 정보를 사이트에 넣는다. 아직 받은 적이 없으면 건너뛴다.
+      - name: 상가 정보 넣기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > tags && grep -qx stores tags; then
+            gh release download stores -R "$GITHUB_REPOSITORY" -p stores.tar
+            tar -xf stores.tar -C dist
+          fi
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

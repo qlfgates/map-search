@@ -97,6 +97,7 @@ main{grid-area:1/2/3/3;position:relative;isolation:isolate}
 .float ul{position:absolute;left:0;border-radius:8px;background:#fff;box-shadow:0 2px 8px #0004;overflow:hidden}.float li:first-child{border:0}
 .float [aria-current]{background:var(--pale);color:var(--blue);font-weight:700}
 #out{top:16px}#out ul{top:calc(100% + 6px)}
+.float[open]{z-index:1002}
 #switch{bottom:34px}#switch ul{bottom:calc(100% + 6px);min-width:100%}
 #switch summary::after{margin-top:4px;transform:rotate(225deg)}#switch[open] summary::after{margin-top:-4px;transform:rotate(45deg)}
 @media(max-width:760px){.float{left:12px}#switch{bottom:28px}#out{top:12px}#out~#area{top:12px;left:100px;transform:none;padding:0 14px;font-size:15px}}

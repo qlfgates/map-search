@@ -30,6 +30,7 @@ export default function App({cloud, account, onSwitch}) {
   const [input, setInput] = useState('');
   const [area, setArea] = useState('');           // 선택 상자에서 고른 지역
   const [query, setQuery] = useState('');
+  const [making, setMaking] = useState(false);     // 이름·주소 엑셀을 만드는 중
   const [place, setPlace] = useState('');         // 지금 보고 있는 결과의 지역
   const [found, setFound] = useState({list: [], more: null});
   const [status, setStatus] = useState({text: '카카오맵을 불러오는 중…'});
@@ -307,6 +308,26 @@ export default function App({cloud, account, onSwitch}) {
     } catch (e) { console.warn(e); window.alert('엑셀 파일을 만들지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.'); }
   }
 
+  // 이름과 주소가 든 엑셀. 카카오 결과가 아니라 정부 상가 정보에서 같은 검색어와 지역으로 다시 찾는다.
+  async function storesExcel() {
+    const terms = splitTerms(query).slice(0, MAX_TERMS), area = place, say = t => window.alert(t);
+    setMaking(true);
+    try {
+      const [{openStores, planStores, searchStores, MAX_ROWS}, {downloadStores}] = await Promise.all([import('./stores.js'), import('./excel.js')]);
+      const index = await openStores();
+      if (!index) return say('이름·주소 엑셀은 아직 준비하고 있습니다. 정부 상가 정보를 받아야 쓸 수 있습니다.');
+      const plan = planStores(index, area);
+      if (!plan) return say('위의 상자에서 지역을 고른 뒤 다시 눌러 주세요.');
+      if (plan.bytes > 5e6 && !window.confirm(`${area || '전국'} 자료 약 ${Math.round(plan.bytes / 1e6)}MB를 내려받아 찾습니다. 계속할까요?${area ? '' : '\n지역을 고르면 더 빠릅니다.'}`)) return;
+      const list = await searchStores(index, plan, terms);
+      if (!list.length) return say(`정부 상가 정보에서 ${area || '전국'} ‘${terms.join(', ')}’에 맞는 가게를 찾지 못했습니다.\n가게 이름이나 업종만 적어 검색해 보세요.`);
+      if (list.length > MAX_ROWS) say(`${list.length.toLocaleString()}곳 가운데 앞의 ${MAX_ROWS.toLocaleString()}곳만 넣습니다. 지역을 고르면 모두 받을 수 있습니다.`);
+      downloadStores(list.slice(0, MAX_ROWS), {date: new Date().toLocaleDateString('sv-SE'), month: index.month});
+    } catch (e) {
+      console.warn(e); say('엑셀 파일을 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    } finally { setMaking(false); }
+  }
+
   const inSaved = tab === 'saved', inPast = tab === 'past', inResults = tab === 'results';
   const seenIds = new Set(past.find(h => h.key === pastKey)?.places), savedIds = new Set(saved.map(s => s.id));
   // 목록의 한 줄: 장소 정보(p)와 저장 기록(s). 저장한 장소는 다시 불러오기 전이면 p가 없다.
@@ -350,7 +371,7 @@ export default function App({cloud, account, onSwitch}) {
       </aside>
       <main>
         <div id="map" ref={mapBox} role="region" aria-label="지도" />
-        {inResults && found.list.length > 0 && <OutputMenu busy={loadingMore} onPrint={print} onExcel={excel} />}
+        {inResults && found.list.length > 0 && <OutputMenu busy={loadingMore || making} onPrint={print} onStores={storesExcel} onExcel={excel} />}
         {moved && query && !inSaved && <button id="area" className="tool" type="button" onClick={() => search(input || query, {inView: true})}>이 지역에서 다시 검색</button>}
         <MapSwitch now="kakao" onSwitch={() => { writeHash(input.trim(), area); onSwitch(); }} />
         <button id="me" className="tool" type="button" disabled={me.busy} onClick={locate}>{me.text}</button>
